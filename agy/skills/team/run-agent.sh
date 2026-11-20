@@ -15,6 +15,10 @@ import subprocess
 import sys
 
 ALLOWED_MODELS = {
+    "gemini-4-neon-low",
+    "gemini-4-neon-medium",
+    "gemini-4-neon-high",
+    "gemini-4-neon-xhigh",
     "gemini-4-carbon-medium",
     "gemini-4-carbon-high",
     "gemini-4-hydrogen-high",
@@ -55,7 +59,7 @@ def check_vertex_billing() -> tuple[str, str]:
         if active_ui_model and not ("gemini 4" in low or low.startswith("gemini-4-")):
             fail(
                 f"settings.json default model '{active_ui_model}' is not Gemini 4; "
-                "switch /model to Gemini 4 Carbon or Hydrogen for 100% Vertex Gemini 4 execution"
+                "switch /model to Gemini 4 Neon, Carbon, or Hydrogen for 100% Vertex Gemini 4 execution"
             )
     return project, active_ui_model
 
