@@ -60,6 +60,15 @@ MCP도, 데몬도, 스크립트도 없습니다. `SKILL.md` 2개, 리뷰어 서�
 - 권장: [context7](https://github.com/upstash/context7) 플러그인 — 설계의 최신성 확인용
   (`/plugin install context7@claude-plugins-official` 후 `/mcp`로 한 번 로그인). `/team`은 설계 전에
   context7과 프로젝트의 DB MCP가 연결돼 있는지 확인하고, 인증이 풀려 있으면 인증을 요청함
+- 선택 (`/team` 속도 영향 없음):
+  - [ast-grep](https://github.com/ast-grep/ast-grep) (`brew install ast-grep`) — 조사·리뷰 참조 수집 시
+    `grep`보다 먼저 쓰는 AST 기반 심볼·호출부 검색
+  - [Plannotator](https://github.com/backnotprop/plannotator) (`--minimal` 단독 바이너리, 자동 훅 없음) —
+    긴 설계서나 큰 diff에 브라우저 인라인 주석을 달고 싶을 때만 수동으로 `plannotator annotate docs/design/<파일>.md`
+    또는 `plannotator review` 실행
+  - 프론트엔드 온디맨드 스킬([modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance),
+    [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills)의 `react-best-practices` ·
+    `web-design-guidelines`)을 `~/.agents/skills/`에 설치 — UI 작업 때만 로드되어 백엔드 실행을 늦추지 않음
 
 Claude Code 2.1.273–2.1.286 (Claude Opus 5 / 5.5 드라이버, Sonnet 5.5 워커), Orca 1.4.204–1.4.220,
 Antigravity CLI 1.5, macOS에서 테스트.
@@ -83,7 +92,7 @@ ponytail (필수 — agy는 `install.sh`가 함께 설치하며, Claude Code에�
 `/team`이 제품 기획에 쓰는 읽기 전용 agy 에이전트 `team-planner`도 설치합니다(`agy agents`로 확인). `--agy`는
 agy판 스킬을 `~/.gemini/config/`에 설치하며(100% Vertex AI 크레딧 기반 Gemini 4 Neon + Hydrogen + Carbon —
 `~/.gemini/config/skills/team/run-agent.sh --preflight`로 검증), 셸이 없는 읽기 전용 `team-reviewer`와
-`team-survey` 에이전트를 위해 지휘자가 diff, `grep -rn` 참조, 절대 경로 파일 목록을 파일로 만들어 넘깁니다.
+`team-survey` 에이전트를 위해 지휘자가 diff, `ast-grep` / `grep -rn` 참조, 절대 경로 파일 목록을 파일로 만들어 넘깁니다.
 예전 Gemini CLI판을 쓰던 경우: `install.sh`는 이제 `~/.gemini/skills`, `~/.gemini/agents`,
 `~/.gemini/policies`를 건드리지 않으니 쓰지 않는 것은 지우세요.
 

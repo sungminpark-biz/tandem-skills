@@ -138,7 +138,7 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
     migrations that change or drop existing data and customer data; a project's foundation may name more.
   - Because `team-reviewer` has no tool that writes files or runs commands: before every review, write
     absolute-path file lists (`git ls-files --cached --others --exclude-standard | sed "s|^|$PWD/|"`),
-    `grep -rn` of the names the design or diff changes, and — for a code review — status and full diff
+    `ast-grep` (falling back to `grep -rn` for unsupported syntax/text) of the names the design or diff changes, and — for a code review — status and full diff
     (including newly created files via `git add -N`, see Step 6) into `/tmp/team/<slug>/` (rewrite updated
     diff/status/refs files before Round 2 too), and pass those paths in `<name>-req.md` (keep
     `<name>-req.md` under 200KB by referencing paths, never pasting diffs inline).
@@ -246,7 +246,7 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
      files, narrow DoD, and worker tier (`gemini-4-neon-high` default, `gemini-4-neon-xhigh` if
      that unit hits the Hard/Risk bar). Otherwise keep **1 unit** in `current`.
 3. **Design review** (template R): write `/tmp/team/<slug>/ls-files.txt` (`git ls-files --cached --others
-   --exclude-standard | sed "s|^|$PWD/|"`), `grep -rn` of the names the design changes, and
+   --exclude-standard | sed "s|^|$PWD/|"`), `ast-grep` (or `grep -rn` fallback) of the names the design changes, and
    `/tmp/team/<slug>/design-req.md` (paths, measured facts, template R), then run `<RUN_AGENT>
    gemini-4-neon-high team-reviewer` (+ parallel risk reviewer on `gemini-4-carbon-high` with
    `WaitMsBeforeAsync: 500` if applicable) in one turn. For parallel units, the design review also verifies
@@ -285,7 +285,7 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
         nothing, so `git diff` includes newly created source and test files!), then write
         `git -C <worktree> diff <base> > /tmp/team/<slug>/<unit>-diff.patch` (or unstaged `git diff` for a
         staged full-suite fix round), `git -C <worktree> ls-files --cached --others --exclude-standard |
-        sed "s|^|<worktree>/|" > /tmp/team/<slug>/<unit>-ls-files.txt`, and `grep -rn` of the names the
+        sed "s|^|<worktree>/|" > /tmp/team/<slug>/<unit>-ls-files.txt`, and `ast-grep` (or `grep -rn` fallback) of the names the
         design or diff changes to `/tmp/team/<slug>/<unit>-refs.txt` (before Round 2, re-run `git add -N`
         on any new files and overwrite status/diff/ls-files/refs files).
    - Together in a **single parallel turn**:
@@ -425,7 +425,7 @@ the line itself fails in a real case (input → wrong result: the design can be 
 ## Test check — each test added for new behaviour: would it fail with the change reverted (judge from
 the diff)? fed real input (or its real shape), not output of the code under test? A no is a required
 change.
-## Required changes (file:line)   ## Suggestions
+## Required changes (file:line + 1-line code quote from diff)   ## Suggestions
 ```
 **G — approval gate**
 ```

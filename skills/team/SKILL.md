@@ -70,10 +70,11 @@ section you are in, before your next step.
   `/tmp/team/<slug>/files.txt` and the prompt to `/tmp/team/<slug>/plan-req.md`, and start it in the worktree, in the background (Bash `run_in_background`, `timeout` 900000: a large
   repo's plan took 7–9 minutes):
   ```bash
-  env -u ORCA_PANE_KEY agy -p "$(cat /tmp/team/<slug>/plan-req.md)" --agent team-planner --dangerously-skip-permissions --disable-slash-commands < /dev/null > /tmp/team/<slug>/plan.md 2> /tmp/team/<slug>/plan.err
+  env -u ORCA_PANE_KEY agy -p "$(cat /tmp/team/<slug>/plan-req.md)" --agent team-planner --disable-slash-commands < /dev/null > /tmp/team/<slug>/plan.md 2> /tmp/team/<slug>/plan.err
   ```
   `team-planner` (installed with this skill) has no tool that writes files or runs commands (file
-  reads, web search), so skipping permissions approves nothing else, and a missing agent is an
+  reads, web search), so omit `--dangerously-skip-permissions` (it triggers Claude auto-mode's
+  safety-bypass block; agy's own settings allow read-only tools), and a missing agent is an
   error, not a fallback. It can't list or grep: hence `files.txt`. Without `env -u` agy's Orca hooks
   report as the driver's pane; `< /dev/null` makes a login prompt fail instead of wait. No `agy` on PATH, a non-zero exit or timeout
   (reason in `plan.err`), a plan without the sections asked for, or "plan it yourself" → Claude
@@ -165,7 +166,7 @@ section you are in, before your next step.
 
 ## Feature
 1. **Survey** (≤10 minutes), with the product plan (Rules) running alongside when users see the
-   change: existing assets, call sites, measured scale from read-only sources.
+   change: existing assets, call sites (prefer `ast-grep` over `grep` for symbol/call-site lookups when supported), measured scale from read-only sources.
    Broad codebase → parallel Explore agents, one per area. If the design picks something new (a tool,
    service, library or approach), one more agent searches today's options for it on the web and in
    official docs (context7): the model's memory has gaps even before its cutoff, so the choice rests on
@@ -267,7 +268,7 @@ step missing.
 the line itself fails in a real case (input → wrong result: the design can be wrong)
 ## Test check — each test added for new behaviour: fails with the change reverted? fed real input (or
 its real shape), not output of the code under test? A no is a required change.
-## Required changes (file:line)   ## Suggestions
+## Required changes (file:line + 1-line code quote from diff)   ## Suggestions
 ```
 **G — approval gate**
 ```

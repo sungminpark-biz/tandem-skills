@@ -107,7 +107,7 @@ saying "you implement it" in the request still wins.
    disjoint file list — none touching `docs/design/`), then the full-suite commands, Production steps and
    a Deferred section for the milestone's end, and the foundation lines it doesn't follow. Skip what the
    foundation already settled.
-3. **One design review** (write `ls-files.txt` and `grep -rn` files to `/tmp/team/<m-slug>/`, then run
+3. **One design review** (write `ls-files.txt` and `ast-grep` / `grep -rn` files to `/tmp/team/<m-slug>/`, then run
    `<RUN_AGENT> gemini-4-neon-high team-reviewer` with template R; add the parallel
    `gemini-4-carbon-high` risk reviewer with `WaitMsBeforeAsync: 500` if any slice is risky; a big
    milestone gets one `gemini-4-neon-high` reviewer per group of slices; Round 2 via
@@ -176,7 +176,7 @@ saying "you implement it" in the request still wins.
      (`run_command` in the background when long-running) and — when every slice of the milestone is now
      `done` (a partial run leaves it to the run that finishes the milestone) — runs the **milestone
      review**: write `git diff <Base>..HEAD`, `git ls-files --cached --others --exclude-standard | sed
-     "s|^|$PWD/|"`, and `grep -rn` of the names the milestone changed to `/tmp/team/<m-slug>/`, then run
+     "s|^|$PWD/|"`, and `ast-grep` / `grep -rn` of the names the milestone changed to `/tmp/team/<m-slug>/`, then run
      parallel `<RUN_AGENT> gemini-4-neon-high team-reviewer` calls
      (`WaitMsBeforeAsync: 500` in one turn), one per area — one for ≤30 files, else up to 3 (e.g. data and
      server code; screens and tests; docs and production steps) — with the prompt below. When any slice is

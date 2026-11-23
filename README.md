@@ -65,6 +65,15 @@ from the one that wrote it.
   check (`/plugin install context7@claude-plugins-official`, then log in once with `/mcp`). Before
   designing, `/team` checks that context7 and the project's database MCP are connected and asks you to
   authenticate one that isn't
+- Optional (zero overhead on `/team`):
+  - [ast-grep](https://github.com/ast-grep/ast-grep) (`brew install ast-grep`) — structural AST search
+    used before `grep` for symbol/call-site lookups in surveys and review refs
+  - [Plannotator](https://github.com/backnotprop/plannotator) (`--minimal` CLI binary, no auto-hooks) —
+    run manually as `plannotator annotate docs/design/<file>.md` or `plannotator review` when you want
+    browser inline annotations on a long design doc or diff
+  - Frontend on-demand skills ([modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance),
+    [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) `react-best-practices` and
+    `web-design-guidelines`) under `~/.agents/skills/` — loaded only on UI work, never slowing backend runs
 
 Tested with Claude Code 2.1.273–2.1.286 (Claude Opus 5 / 5.5 driver, Sonnet 5.5 workers), Orca
 1.4.204–1.4.220 and Antigravity CLI 1.5 on macOS.
@@ -89,8 +98,8 @@ also installs `team-planner`, the read-only agy agent Claude's `/team` starts fo
 (`agy agents` lists it). `--agy` installs the agy copy of the skills into `~/.gemini/config/`
 (Gemini 4 Neon + Hydrogen + Carbon on 100% Vertex AI credits — verify with
 `~/.gemini/config/skills/team/run-agent.sh --preflight`), with read-only `team-reviewer` and
-`team-survey` agents that have no shell: the coordinator writes the diff, `grep -rn` references and
-absolute-path file list for them. Coming from the old Gemini CLI copy: `install.sh` no longer touches
+`team-survey` agents that have no shell: the coordinator writes the diff, `ast-grep` / `grep -rn`
+references and absolute-path file list for them. Coming from the old Gemini CLI copy: `install.sh` no longer touches
 `~/.gemini/skills`, `~/.gemini/agents` or `~/.gemini/policies`; delete what you don't use.
 
 ## Usage
