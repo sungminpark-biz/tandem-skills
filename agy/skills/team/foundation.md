@@ -134,12 +134,13 @@ saying "you implement it" in the request still wins.
 5. **Build (Streaming Parallel DAG)**, no further approvals:
    - **Commit design doc first so the milestone worktree stays clean**: record `Base: <HEAD before this
      commit>` (kept on a resumed run), `RunStart: <same Base on a fresh run; HEAD before this commit on a
-     resumed run>` (persisted in the header so it survives compaction), and `Approved: <date> (S…)` in
-     `docs/design/<YYYYMMDD>-<m-slug>.md`, then commit that design doc locally once on the milestone
-     branch (`git add docs/design/<YYYYMMDD>-<m-slug>.md && (git diff --cached --quiet || git commit -m
-     "docs(m<n>): approve milestone design")`). This ensures child worktrees inherit the design doc,
-     `git diff <Base>..HEAD` / `git diff <RunStart>..HEAD` include it, and no dirty tracked file ever
-     blocks `git cherry-pick`!
+     separate resumed run — set once per run, never overwritten when continuing inside the same run after
+     a Change or a user post-review step>` (persisted in the header so it survives compaction), and
+     `Approved: <date> (S…)` in `docs/design/<YYYYMMDD>-<m-slug>.md`, then commit that design doc locally
+     once on the milestone branch (`git add docs/design/<YYYYMMDD>-<m-slug>.md && (git diff --cached
+     --quiet || git commit -m "docs(m<n>): approve milestone design")`). This ensures child worktrees
+     inherit the design doc, `git diff <Base>..HEAD` / `git diff <RunStart>..HEAD` include it, and no
+     dirty tracked file ever blocks `git cherry-pick`!
    - Create one Orca Run (`orca orchestration run-create --objective "M<n>: <title>" --json`).
    - **Single ready slice (no other slice ready in parallel)**:
      - Start in `--worktree current --agent antigravity --model <slice_model> --timeout-ms 120000 --json`
@@ -172,7 +173,14 @@ saying "you implement it" in the request still wins.
    - **Post-review steps & dependency gate**: the coordinator's → run them, then the commands marked
      `after <step>`; the user's → set `slices.md` to `done (apply pending: <step>)` in that commit and
      stop (`done (apply pending: …)` does **not** satisfy `depends on` — dependent slices wait until the
-     user replies "done", the `after <step>` commands pass, and `slices.md` is committed as plain `done`).
+     user replies "done", the `after <step>` commands pass, and `slices.md` is committed as plain `done`,
+     keeping existing `RunStart:`). If an `after <step>` command fails (not a base-commit/flaky failure
+     per SKILL Rules: Tests): run one fix round in the milestone worktree (`gemini-4-neon-high`, or
+     `gemini-4-neon-xhigh` if risky/struggling), `git add -N` on any newly created `??` fix files, write
+     status/diff (`git diff HEAD`)/ls-files/refs to `/tmp/team/<m-slug>/`, `git reset -q HEAD`, review
+     with template C (`gemini-4-neon-high`, + `gemini-4-carbon-high` if risky; ≤2 rounds) +
+     `ponytail-review`, commit locally, then re-run any needed post-review step and `after <step>`; still
+     failing or not approved → `Stopping` (slice stays `done (apply pending: <step>)`).
      Right after a slice reaches plain `done`, if any queued slice now has every dependency at plain
      `done` (and active workers < 5), launch it immediately before ending your turn!
    - **End of the run, every approved slice at plain `done`**: the coordinator starts the full suites once
@@ -193,17 +201,21 @@ saying "you implement it" in the request still wins.
      accepted findings, those marked `→ milestone fix` (full milestone only) and suite failures that need
      a fix (SKILL Rules: Tests): launch a worker in the milestone worktree (`gemini-4-neon-xhigh` if any
      fix touches a risky area, concurrency, or cross-slice invariant; else `gemini-4-neon-high`), told
-     which files the fixes may touch (the doc's Scope doesn't limit it); run `git add -N` on any new files,
-     write updated status, diff, ls-files, and refs files to `/tmp/team/<m-slug>/` (`git diff` = fix-only
-     diff for `ponytail-review` and Round 2 `<conversation_id>`; `git diff <RunStart>` without `..HEAD` =
-     combined diff including the uncommitted fix for a 1-slice partial run), and run Round 2 via
-     `<RUN_AGENT> ... <conversation_id>` on the whole-diff reviewers whose findings it fixes — the rest of
-     it (`→ milestone fix` items, suite fixes) goes to the whole-diff reviewer of its area, or, in a
-     1-slice partial run where a full-suite fix ran, to a fresh `gemini-4-neon-high` whole-diff template C
+     which files the fixes may touch (the doc's Scope doesn't limit it); run `git add -N` only on newly
+     created `??` fix files, write updated status, diff, ls-files, and refs files to `/tmp/team/<m-slug>/`
+     (`git diff` = fix-only diff for `ponytail-review` and Round 2 `<conversation_id>`; `git diff
+     <RunStart>` without `..HEAD` = combined diff including the uncommitted fix for a 1-slice partial
+     run), immediately `git reset -q HEAD` (leaving the fix unstaged), and run Round 2 via `<RUN_AGENT>
+     ... <conversation_id>` on the whole-diff reviewers whose findings it fixes — the rest of it
+     (`→ milestone fix` items, suite fixes) goes to the whole-diff reviewer of its area, or, in a 1-slice
+     partial run where a full-suite fix ran, to a fresh `gemini-4-neon-high` whole-diff template C
      reviewer on `git diff <RunStart>` (+ `gemini-4-carbon-high` risk reviewer if risky; if Round 1 returns
-     `REQUEST_CHANGES`, max one follow-up fix + Round 2 via `<conversation_id>`, `code review ≤2`) — and
-     `ponytail-review` runs on the fix-only `git diff`; then one local commit, which deletes the
-     `→ milestone fix` items it fixed from `Deferred`, and re-run what SKILL Rules: Tests names. Doc-only
+     `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A`, run one follow-up fix, `git add
+     -N` on new `??` files, rewrite `/tmp/team/<m-slug>/` files with fix-only `git diff`, run
+     `ponytail-review`, `git reset -q HEAD`, and run Round 2 via `<conversation_id>`, `code review ≤2`) —
+     and `ponytail-review` runs on the fix-only `git diff`; then one local commit, which deletes the
+     `→ milestone fix` items it fixed from `Deferred`, and re-run what SKILL Rules: Tests names (on
+     rejection or stop, ensure `git reset -q HEAD` so the index stays clean). Doc-only
      fixes the coordinator makes itself, in the same commit, re-checked via `<conversation_id>` by the
      reviewers whose findings they fix; a foundation line changes here only to apply an `accepted`
      decision record (anything else: Change).
@@ -224,7 +236,7 @@ saying "you implement it" in the request still wins.
      data (not test data) or money, do something that can't be undone, cut someone off, or show a
      real person something false ("this slice doesn't touch X" is no reason); skip items marked
      `→ milestone fix`
-     <one reviewer only — the docs area, or the only reviewer:>
+     <full milestone only; one reviewer — the docs area, or the only reviewer:>
      ## Production steps — what the built code needs to work in production (settings, secrets,
      schedulers, external setup), steps carried over in earlier design docs (docs/design/) included:
      each in this design doc's Production steps?
@@ -277,5 +289,5 @@ expensive decision is needed), or on `/team foundation change: …`.
 5. Resume: revise the affected design-doc sections from what the worktree holds, review that change via
    `<RUN_AGENT> gemini-4-neon-high team-reviewer` (≤2 rounds), and commit the updated design doc on
    the milestone branch if inside a milestone run. Inside a milestone run the approved Change is the gate:
-   continue at Build (a slice whose worker was released restarts with a new worker in its worktree). A
-   feature shows gate G again.
+   continue at Build (keep existing `Base:` and `RunStart:` unchanged; a slice whose worker was released
+   restarts with a new worker in its worktree). A feature shows gate G again.

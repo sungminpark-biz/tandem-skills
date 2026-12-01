@@ -33,12 +33,15 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
 ## Route
 - A request to re-check or re-review work this skill already reported ("check it thoroughly")
   → Run Feature step 6 Round 1 with fresh **Neon (`gemini-4-neon-high`)** `team-reviewer` runs via
-  `<RUN_AGENT>`: a feature with template C, a milestone with the milestone review's reviewers and prompt
-  (`foundation.md` Build). If Round 1 raises accepted findings, the coordinator runs `git add -A`
-  (staging, not a commit) and makes the fixes itself (no worker round; left uncommitted) so `git diff`
-  shows only them, runs `git add -N` on any new files it created, writes that diff to `/tmp/team/<slug>/`,
-  runs Round 2 on the reviewer(s) that raised them via `<RUN_AGENT> ... <conversation_id>`, applies
-  `ponytail-review` on that diff, and re-runs the tests Rules: Tests names; report T.
+  `<RUN_AGENT>` (+ `gemini-4-carbon-high` when risky per Rules / `foundation.md`): a feature with
+  template C, a milestone (full or partial) with its whole-diff reviewers and prompt (`foundation.md`
+  Build) minus its "the full suites are running" line. If Round 1 raises accepted findings, the
+  coordinator runs `git add -A -- . ':!docs/design/'` (staging feature files, not a commit) and makes the
+  fixes itself (no worker round; left uncommitted) so `git diff` shows only them, runs `git add -N` on
+  any new untracked files it created (excluding `docs/design/`), writes updated status/diff/ls-files/refs
+  to `/tmp/team/<slug>/`, runs `ponytail-review` on that diff, immediately runs `git reset -q HEAD`
+  (always unstage before returning or stopping), runs Round 2 on the reviewer(s) that raised them via
+  `<RUN_AGENT> ... <conversation_id>`, and re-runs the tests Rules: Tests names; report T.
 - `/team foundation …`, a new service, or a re-founding → `foundation.md` "Found".
 - `docs/design/foundation/` exists and the request names a milestone or slice → `foundation.md`
   "Milestone run". A request that changes the foundation → `foundation.md` "Change".
@@ -206,24 +209,27 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
   - A failure in the full suites or an `after` command: a test that exists on the base commit and fails
     there too, or passes on one re-run without being touched by this work, is reported, not fixed.
     Otherwise one fix round (milestone runs: `foundation.md` Build):
-    - **Feature fix round (single-unit or multi-unit)**: before running the fix worker in `current`, stage
-      only the feature files (`git add -A -- . ':!docs/design/'` so `docs/design/` stays untracked and
+    - **Feature fix round (single-unit or multi-unit)**: use this fix cycle (and repeat it once if a
+      fresh whole-diff Round 1 returns `REQUEST_CHANGES`): before running the fix worker in `current`,
+      stage only feature files (`git add -A -- . ':!docs/design/'` so `docs/design/` stays untracked and
       unstaged `git diff` isolates the fix). Reopen the single-unit worker via `orca orchestration send`
       (or release and launch `gemini-4-neon-xhigh` if `gemini-4-neon-high` struggled); for multi-unit
       (child worktrees removed), launch one worker in `--worktree current` (`gemini-4-neon-high`, or
-      `gemini-4-neon-xhigh` if Hard/Risk or cross-unit invariant). When the fix settles, run
-      `git add -N -- <new-fix-files>` on any new files it created, write updated status/diff/ls-files/refs
-      to `/tmp/team/<slug>/` (`git diff` = fix-only diff for `ponytail-review` and multi-unit Round 2;
-      `git diff HEAD` = combined diff for a single-unit fresh whole-diff review), run `ponytail-review`
-      on the fix diff, then immediately run `git reset -q HEAD` (always unstage before returning or
-      stopping).
+      `gemini-4-neon-xhigh` if Hard/Risk or cross-unit invariant). When the fix settles, run `git add -N`
+      only on newly created untracked (`??`) fix files (excluding `docs/design/`, never deleted paths),
+      write updated status/diff/ls-files/refs to `/tmp/team/<slug>/` (`git diff` = fix-only diff for
+      `ponytail-review` and Round 2 `<conversation_id>`; `git diff HEAD` = combined diff for a single-unit
+      fresh whole-diff Round 1), run `ponytail-review` on the fix diff, then immediately run
+      `git reset -q HEAD` (always unstage before returning or stopping).
       - Single-unit feature: run one fresh integrated whole-diff review (`gemini-4-neon-high`, +
         `gemini-4-carbon-high` if risky, template C on `git diff HEAD` noting the fix); if Round 1 returns
-        `REQUEST_CHANGES`, max one follow-up fix + Round 2 via `<conversation_id>` (`code review ≤2`).
+        `REQUEST_CHANGES`, repeat the fix cycle above once + Round 2 via `<conversation_id>` on the new
+        fix diff (`code review ≤2`).
       - Multi-unit feature: if the fix ran after the integrated whole-diff review started, re-check via
         Round 2 `<conversation_id>` on the whole-diff reviewer(s) using the fix diff; if an `after <step>`
-        command failed *before* the whole-diff review started, apply the fix and unstage first, then start
-        the fresh integrated whole-diff review and full suites in parallel (Step 6 below).
+        command failed *before* the whole-diff review started, apply the fix and unstage first, re-run the
+        failed `after <step>` (and affected tests) to confirm it passes, then start the fresh integrated
+        whole-diff review and full suites in parallel (Step 6 below).
       Then re-run what failed and what covers the changed files. Still failing or not approved after Round
       2 → `git reset -q HEAD` (if staged), stop, and report both sides.
 - **Preflight**, once before the survey:
@@ -292,13 +298,14 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
         every modified and untracked (`??`) file belongs strictly to that unit's Scope (for single-unit in
         `current`, ignore `docs/design/<YYYYMMDD>-<slug>.md`). Any out-of-scope file → send back to the
         worker to revert/remove before approving.
-     2. Run `git -C <worktree> add -N -- <assigned-unit-files>` (intent-to-add: stages nothing and commits
-        nothing, so `git diff` includes newly created source and test files!), then write
-        `git -C <worktree> diff HEAD > /tmp/team/<slug>/<unit>-diff.patch` (or unstaged `git diff` for a
-        staged full-suite fix round), `git -C <worktree> ls-files --cached --others --exclude-standard |
-        sed "s|^|<worktree>/|" > /tmp/team/<slug>/<unit>-ls-files.txt`, and `ast-grep` (or `grep -rn` fallback) of the names the
-        design or diff changes to `/tmp/team/<slug>/<unit>-refs.txt` (before Round 2, re-run `git add -N`
-        on any new files and overwrite status/diff/ls-files/refs files).
+     2. Run `git -C <worktree> add -N -- <new-untracked-unit-files>` only on newly created `??` files from
+        `status.txt` (excluding `docs/design/` and never passing deleted paths), then write
+        `git -C <worktree> diff HEAD > /tmp/team/<slug>/<unit>-diff.patch`,
+        `git -C <worktree> ls-files --cached --others --exclude-standard | sed "s|^|<worktree>/|" >
+        /tmp/team/<slug>/<unit>-ls-files.txt`, and `ast-grep` (or `grep -rn` fallback) of the names the
+        design or diff changes to `/tmp/team/<slug>/<unit>-refs.txt`, then immediately run
+        `git -C <worktree> reset -q HEAD` so no `intent-to-add` entry lingers in the index (before Round 2,
+        repeat `add -N` on untracked unit files → overwrite status/diff/ls-files/refs → `reset -q HEAD`).
    - Together in a **single parallel turn**:
      - `<RUN_AGENT> gemini-4-neon-high team-reviewer` with template C (`WaitMsBeforeAsync: 500`, point
        to the design's sections rather than restating rules);
@@ -327,14 +334,15 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
      - **Single-unit feature (1 unit)**: run the **full suites once** (Rules: Tests). If they pass, go
        straight to Report T (no extra review round); only a full-suite fix round triggers the fresh
        integrated whole-diff review (Rules: Tests).
-     - **Multi-unit parallel feature (≥2 units integrated)**: run `git add -N -- <all-unit-files>`, write
-       `git diff HEAD` (`final-diff.patch`), `final-ls-files.txt`, and `final-refs.txt` to
-       `/tmp/team/<slug>/`, then **in one parallel turn** start the **full suites** AND a fresh
-       **integrated whole-diff review** (`<RUN_AGENT> gemini-4-neon-high team-reviewer`, one per area if
-       >30 files; add parallel `gemini-4-carbon-high` only if any unit triggered the Risk rule) with
-       template C plus: *"Prior unit reviews and passing tests are not evidence: check the combined diff
-       afresh, especially cross-unit conflicts and regressions."* If the whole-diff review or full suites
-       require fixes, run the combined fix round (Rules: Tests).
+     - **Multi-unit parallel feature (≥2 units integrated)**: run `git add -N` on all newly created
+       untracked (`??`) files from combined `status` (excluding `docs/design/`, never deleted paths),
+       write `git diff HEAD` (`final-diff.patch`), `final-ls-files.txt`, and `final-refs.txt` to
+       `/tmp/team/<slug>/`, then immediately run `git reset -q HEAD`; **in one parallel turn** start the
+       **full suites** AND a fresh **integrated whole-diff review** (`<RUN_AGENT> gemini-4-neon-high
+       team-reviewer`, one per area if >30 files; add parallel `gemini-4-carbon-high` only if any unit
+       triggered the Risk rule) with template C plus: *"Prior unit reviews and passing tests are not
+       evidence: check the combined diff afresh, especially cross-unit conflicts and regressions."* If the
+       whole-diff review or full suites require fixes, run the combined fix round (Rules: Tests).
 7. **Report** (template T).
 
 ## Orca worker

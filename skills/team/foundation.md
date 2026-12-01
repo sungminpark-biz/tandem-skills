@@ -110,8 +110,10 @@ the request ("you implement it") still wins.
    ```
 5. **Build**, no further approvals: first add `Approved: <date> (S…)`, `Base: <HEAD now>` (kept on a
    resumed run), and `RunStart: <HEAD now>` (same as `Base:` on a fresh run; updated to `HEAD` before
-   this run's first slice on a resumed run, persisted in the header so it survives compaction) to the
-   design doc's header. One Orca run for the milestone.
+   this run's first slice on a separate resumed run — set once per run, never overwritten when continuing
+   inside the same run after a `Change` or user post-review step — persisted in the header so it survives
+   compaction) to the design doc's header; if the design doc is already tracked in git, commit that header
+   update locally so no dirty tracked file blocks `git cherry-pick`. One Orca run for the milestone.
    - Dependent slices: one worker in the milestone worktree takes them one after another
      (`--terminal <handle>`), each with spec S naming its slice.
    - Parallel slices start once the slices they depend on are committed: one worker each, at most 3 at
@@ -129,8 +131,13 @@ the request ("you implement it") still wins.
      `done`, `git add` it and `git commit --amend --no-edit`, then `orca worktree rm --worktree
      path:<child>`. A conflict → `git cherry-pick --abort` and stop.
    - Post-review steps: Claude's → run them, then the commands marked `after <step>`; the user's → mark
-     `done (apply pending: <step>)` and stop; on their "done", run the marked commands and continue —
-     no new gate. A failure: SKILL Rules: Tests.
+     `done (apply pending: <step>)` and stop; on their "done", run the marked commands and continue (no
+     new gate; keep existing `RunStart:`). If an `after <step>` command fails (not a base-commit/flaky
+     failure per SKILL Rules: Tests): run one fix round in the milestone worktree, `git add -N` on newly
+     created `??` fix files (excluding `docs/design/`), template C code review (different model per SKILL
+     Rules, + risk reviewer if risky; ≤2 rounds) + `ponytail-review`, commit locally, then re-run any
+     needed post-review step and `after <step>`; still failing or not approved → `git reset -q HEAD` and
+     `Stopping` (slice stays `done (apply pending: <step>)`).
    - End of the run, every approved slice committed: in one message Claude starts the full suites once
      (`run_in_background`, `timeout` 7200000) and — when **either** (a) every slice of the milestone is
      now `done` (full **milestone review** on `git diff <Base>..HEAD`), **or** (b) a partial run
@@ -144,14 +151,17 @@ the request ("you implement it") still wins.
      suites have finished too, one fix round takes the accepted findings, those marked `→ milestone fix`
      (full milestone only) and suite failures that need a fix (SKILL Rules: Tests): a worker in the
      milestone worktree, told which files the fixes may touch (the doc's Scope doesn't limit it); run
-     `git add -N` on any new files it created; the whole-diff reviewers whose findings it fixes re-check
-     the fix-only `git diff` (SendMessage, round 2) — the rest of it (`→ milestone fix` items, suite fixes)
-     goes to the whole-diff reviewer of its area, or, in a 1-slice partial run where a full-suite fix ran,
-     to a fresh whole-diff template C reviewer on `git diff <RunStart>` (without `..HEAD`, so the
-     uncommitted fix is included; + risk reviewer if risky; if Round 1 returns `REQUEST_CHANGES`, max one
-     follow-up fix + Round 2 via SendMessage, `code review ≤2`) — and `ponytail-review` runs on the
-     fix-only `git diff`; then one local commit, which deletes the `→ milestone fix` items it fixed from
-     `Deferred`, and the re-runs SKILL Rules: Tests names. Doc-only fixes Claude makes itself, in the same
+     `git add -N` only on newly created `??` fix files (excluding `docs/design/`); the whole-diff
+     reviewers whose findings it fixes re-check the fix-only `git diff` (SendMessage, round 2) — the rest
+     of it (`→ milestone fix` items, suite fixes) goes to the whole-diff reviewer of its area, or, in a
+     1-slice partial run where a full-suite fix ran, to a fresh whole-diff template C reviewer on
+     `git diff <RunStart>` (without `..HEAD`, so the uncommitted fix is included; + risk reviewer if
+     risky; if Round 1 returns `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A -- .
+     ':!docs/design/'`, run one follow-up fix, `git add -N` on new `??` files, run `ponytail-review` +
+     Round 2 via SendMessage on the fix-only `git diff`, `code review ≤2`) — and `ponytail-review` runs on
+     the fix-only `git diff`; then one local commit (excluding untracked `docs/design/`), which deletes
+     the `→ milestone fix` items it fixed from `Deferred`, and the re-runs SKILL Rules: Tests names (on
+     rejection or stop, run `git reset -q HEAD` so no staged or `intent-to-add` entries linger). Doc-only fixes Claude makes itself, in the same
      commit, re-checked by the reviewers whose findings they fix; a foundation line changes here only to
      apply an `accepted` decision record (anything else: Change).
      ```
@@ -171,7 +181,7 @@ the request ("you implement it") still wins.
      data (not test data) or money, do something that can't be undone, cut someone off, or show a
      real person something false ("this slice doesn't touch X" is no reason); skip items marked
      `→ milestone fix`
-     <one reviewer only — the docs area, or the only reviewer:>
+     <full milestone only; one reviewer — the docs area, or the only reviewer:>
      ## Production steps — what the built code needs to work in production (settings, secrets,
      schedulers, external setup), steps carried over in earlier design docs (docs/design/) included:
      each in this design doc's Production steps?
@@ -216,6 +226,6 @@ expensive decision is needed), or on `/team foundation change: …`.
    old record `superseded by NNN`; update affected `todo` slices; `done` slices built on the old
    decision get a rework slice ("S<k>: move S<n> to NNN").
 5. Resume: revise the affected design-doc sections from what the worktree holds, review that change
-   (≤2 rounds). Inside a milestone run the approved Change is the gate: continue at Build (a slice
-   whose worker was released restarts with a new worker in its worktree). A feature shows gate G
-   again.
+   (≤2 rounds). Inside a milestone run the approved Change is the gate: continue at Build (keep existing
+   `Base:` and `RunStart:` unchanged; a slice whose worker was released restarts with a new worker in its
+   worktree). A feature shows gate G again.

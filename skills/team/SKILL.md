@@ -36,12 +36,12 @@ section you are in, before your next step.
 
 ## Route
 - A request to re-check or re-review work this skill already reported ("check it thoroughly")
-  → Feature step 6 again with fresh reviewers: a feature with template C, a milestone with the
-  milestone review's reviewers and prompt (`foundation.md` Build) minus its no-tests line. Claude
-  makes the accepted fixes itself (no worker round; left uncommitted), after `git add -A` (staging,
-  not a commit) so `git diff` shows only them; a reviewer on another model than Claude's re-checks
-  them against the findings, `ponytail-review` runs on that diff and the tests Rules: Tests names
-  re-run; report T.
+  → Feature step 6 again with fresh reviewers: a feature with template C, a milestone (full or partial)
+  with its whole-diff reviewers and prompt (`foundation.md` Build) minus its no-tests line. Claude makes
+  the accepted fixes itself (no worker round; left uncommitted), after `git add -A -- . ':!docs/design/'`
+  so `git diff` shows only them (`git add -N` on new untracked files); a reviewer on another model than
+  Claude's re-checks them against the findings, `ponytail-review` runs on that diff, then `git reset -q
+  HEAD` (always unstage) and the tests Rules: Tests names re-run; report T.
 - `/team foundation …`, a new service, or a re-founding → `foundation.md` "Found".
 - `docs/design/foundation/` exists and the request names a milestone or slice → `foundation.md`
   "Milestone run". A request that changes the foundation → `foundation.md` "Change".
@@ -144,17 +144,19 @@ section you are in, before your next step.
     end of a change that edits it, otherwise only with the full suites.
   - A failure in the full suites or an `after` command: a test that exists on the base commit and
     fails there too, or passes on one re-run without being touched by this work, is reported, not
-    fixed. Otherwise one fix round (milestone runs: `foundation.md` Build). For a feature: stage feature
-    files first (`git add -A -- . ':!docs/design/'` so `docs/design/` stays untracked and unstaged
-    `git diff` isolates the fix), send the fix to the worker (or start a new one in `current`), run
-    `git add -N` on any new files it created, run `ponytail-review` on the fix-only `git diff`, then
-    immediately `git reset -q HEAD` (always unstage before returning or stopping) and `git add -N` on
-    newly created feature files (excluding `docs/design/`) so `git diff HEAD` includes them; run one
-    fresh whole-diff code review (template C on `git diff HEAD`, noting the fix; different model per
-    Rules, + risk reviewer if risky; if Round 1 returns `REQUEST_CHANGES`, max one follow-up fix +
-    Round 2, `code review ≤2`), then re-run what failed and what covers the changed files (after any
-    post-review step the fix needs), leaving the feature uncommitted. Still failing or not approved
-    after Round 2 → `git reset -q HEAD` (if staged), stop, and report both sides.
+    fixed. Otherwise one fix round (milestone runs: `foundation.md` Build). For a feature, use this fix
+    cycle: stage feature files (`git add -A -- . ':!docs/design/'` so `docs/design/` stays untracked and
+    unstaged `git diff` isolates the fix), send the fix to the worker (or start a new one in `current`),
+    run `git add -N` only on newly created untracked (`??`) fix files (excluding `docs/design/`), and run
+    `ponytail-review` on the fix-only `git diff`. Before Round 1, run `git reset -q HEAD` and temporarily
+    `git add -N` on untracked feature files (excluding `docs/design/`) so `git diff HEAD` includes them,
+    then run one fresh whole-diff code review (template C on `git diff HEAD`, noting the fix; different
+    model per Rules, + risk reviewer if risky). If Round 1 returns `REQUEST_CHANGES`, repeat the fix
+    cycle once and — keeping that staged state intact so live `git diff` stays fix-only — run Round 2 via
+    SendMessage on the new fix-only `git diff` (`code review ≤2`). On approval or stop, always run
+    `git reset -q HEAD` to clear staged and `intent-to-add` entries. Re-run what failed and what covers
+    the changed files (after any post-review step the fix needs), leaving the feature uncommitted. Still
+    failing or not approved after Round 2 → `git reset -q HEAD`, stop, and report both sides.
 - **Preflight**, once before the survey:
   - `ponytail:ponytail-review` is in the skill list; missing → give `/plugin marketplace add
     DietrichGebert/ponytail` + `/plugin install ponytail@ponytail` and stop.
