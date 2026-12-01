@@ -129,10 +129,12 @@ Claude will:
    its own configured model), which writes the
    code with ponytail inside the design's scope, and answer its questions
 5. review the diff (a spec check: missing, unrequested, implemented-but-wrong, each quoting the
-   design, or a design line that itself fails in a real case; a test check: each new test fails with
-   the change reverted and is fed real input, not the code's own output), re-run the definition of
-   done itself rather than trusting the worker's report, run `ponytail-review`, and dispatch fixes to
-   the same worker until approved (max 2 rounds), then run the full test suites once
+   design, or a design line that itself fails in a real case; an adversarial `Break it` pass for
+   boundaries/ordering, failure state/concurrency, and callers or CSS cascade/layout outside the diff;
+   a test check: each new test fails with the change reverted, uses real input, and asserts real
+   behaviour), re-run the definition of done itself rather than trusting the worker's report, run
+   `ponytail-review`, and dispatch fixes to the same worker until approved (max 2 rounds), then run
+   the full test suites once (with a fresh whole-diff re-check if a full-suite fix round runs)
 6. report: first whether each goal of your request was met (met / partly / not, with evidence), then
    what the review changed, files touched, tests, production steps left to do, deferred findings
 
@@ -180,9 +182,9 @@ milestone, agy plans it first. Claude writes one design doc for the whole milest
 shared interfaces first, then each slice), gets it reviewed once, and you approve once. The slices
 are then built back to back: one worker takes dependent slices one after another, independent slices
 get their own worker in a child worktree in parallel, and every slice gets its code review and a
-local commit. When the last slice is in, the full suites run and, at the same time, up to three fresh
-reviewers read the whole milestone — what lies between slices, design lines that fail, deferred
-findings, the steps production needs, docs it made stale — and accepted findings get one fix round.
+local commit. When the last slice is in — or when a partial run finishes ≥2 slices — the full suites run and, at the same time, up to three fresh
+reviewers read the whole diff — what lies between slices, design lines that fail, deferred
+findings, and on a finished milestone the steps production needs and docs it made stale — and accepted findings get one fix round.
 You get one report at the end; the run stops early only for a contested Critical, a code review not
 approved in 2 rounds, tests still failing after a fix, a foundation change, a business call, or work
 beyond the list.
@@ -207,8 +209,8 @@ resumes.
 
 `./install.sh --agy` (or `./install.sh`) installs the `agy/` edition into `~/.gemini/config/` for Antigravity CLI in Orca IDE:
 - **100% Vertex AI billing guardrails:** `run-agent.sh --preflight` and every subprocess call hard-block unless `GOOGLE_GENAI_USE_VERTEXAI=true` and `GOOGLE_CLOUD_PROJECT` are set, `GEMINI_API_KEY` / `GOOGLE_API_KEY` are unset, and `~/.gemini/antigravity-cli/settings.json` uses a Vertex `gemini-4-*` model.
-- **Neon + Hydrogen + Carbon role split:** `gemini-4-neon-high` coordinates, plans, runs default Orca workers, and handles design/foundation/milestone/re-check reviews; `gemini-4-neon-xhigh` implements Hard/Risk units and escalations; `gemini-4-neon-medium` runs standard feature/slice code reviews alongside the Neon coordinator; `gemini-4-hydrogen-high` runs parallel `team-survey` repo explorers; `gemini-4-carbon-high` runs cross-model risk and launch security reviews.
-- **Parallel Orca child worktrees:** feature designs split disjoint file scopes into parallel implementation units (`U1..Uk`, up to 4 concurrent child worktrees integrated uncommitted into `current` via `git add -N` + `git diff --binary` + `git apply --check`), and milestone runs fan out up to 5 independent slices concurrently after a thin committed contract slice.
+- **Neon + Hydrogen + Carbon role split:** `gemini-4-neon-high` coordinates, plans, runs default Orca workers, and handles every standard review (design, Step 6 code, conditional integrated whole-diff, foundation, milestone, and re-check); `gemini-4-neon-xhigh` implements Hard/Risk units and escalations; `gemini-4-hydrogen-high` runs parallel `team-survey` repo explorers; `gemini-4-carbon-high` stays strictly reserved for cross-model risk, foundation and launch security audits.
+- **Parallel Orca child worktrees & integrated whole-diff gate:** feature designs split disjoint file scopes into parallel implementation units (`U1..Uk`, up to 4 concurrent child worktrees integrated uncommitted into `current` via `git add -N` + `git diff --binary` + `git apply --check`), and milestone runs fan out up to 5 independent slices concurrently after a thin committed contract slice. Multi-unit features and ≥2-slice partial (or full) milestone runs trigger a fresh integrated whole-diff review in parallel with full suites; a full-suite fix round triggers a fresh whole-diff re-check after the fix before re-running failed/affected tests (single-unit features with passing suites add zero extra rounds).
 - **Exact-model read-only subprocesses (`run-agent.sh`):** runs headless `agy --agent <team-reviewer|team-survey> --model <gemini-4-*>` with Orca parent hooks stripped, bypassing `invoke_subagent`'s internal model-tier mapping while enforcing read-only tool lists.
 
 ## Design quality bar

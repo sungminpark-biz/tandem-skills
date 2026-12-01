@@ -144,10 +144,17 @@ section you are in, before your next step.
     end of a change that edits it, otherwise only with the full suites.
   - A failure in the full suites or an `after` command: a test that exists on the base commit and
     fails there too, or passes on one re-run without being touched by this work, is reported, not
-    fixed. Otherwise one fix round (the worker of the slice it's in if still running, else a new one in
-    that worktree), code review on the fix, then re-run what failed (after any post-review step the fix
-    needs); a milestone commits the fix, a feature leaves it uncommitted with the rest. Still failing →
-    stop and report.
+    fixed. Otherwise one fix round (milestone runs: `foundation.md` Build). For a feature: stage feature
+    files first (`git add -A -- . ':!docs/design/'` so `docs/design/` stays untracked and unstaged
+    `git diff` isolates the fix), send the fix to the worker (or start a new one in `current`), run
+    `git add -N` on any new files it created, run `ponytail-review` on the fix-only `git diff`, then
+    immediately `git reset -q HEAD` (always unstage before returning or stopping) and `git add -N` on
+    newly created feature files (excluding `docs/design/`) so `git diff HEAD` includes them; run one
+    fresh whole-diff code review (template C on `git diff HEAD`, noting the fix; different model per
+    Rules, + risk reviewer if risky; if Round 1 returns `REQUEST_CHANGES`, max one follow-up fix +
+    Round 2, `code review ≤2`), then re-run what failed and what covers the changed files (after any
+    post-review step the fix needs), leaving the feature uncommitted. Still failing or not approved
+    after Round 2 → `git reset -q HEAD` (if staged), stop, and report both sides.
 - **Preflight**, once before the survey:
   - `ponytail:ponytail-review` is in the skill list; missing → give `/plugin marketplace add
     DietrichGebert/ponytail` + `/plugin install ponytail@ponytail` and stop.
@@ -266,9 +273,15 @@ step missing.
 ## Verdict: APPROVE | REQUEST_CHANGES
 ## Spec check — quote the design line: missing or partial · not asked for · implemented but wrong ·
 the line itself fails in a real case (input → wrong result: the design can be wrong)
+## Break it — hunt real failures (input/state → wrong result; no evidence = not a finding):
+- boundaries & ordering: null/empty/unsorted/malformed input, slice/escape/encoding order, length/regex limits
+- failure state & concurrency: partial-failure cleanup/rollback, races/locks, idempotency, leaked resources
+- outside the diff: callers/contracts/parity broken by changed fields or behaviour; if UI/CSS changed,
+  selector specificity/cascade order, `@container`/responsive overrides, safe-area/touch-target collisions
 ## Test check — each test added for new behaviour: fails with the change reverted? fed real input (or
-its real shape), not output of the code under test? A no is a required change.
-## Required changes (file:line + 1-line code quote from diff)   ## Suggestions
+its real shape), not output of the code under test? asserts real behaviour (not unverified mocks or
+unreachable branches)? A no is a required change.
+## Required changes (file:line + 1-line code quote from diff + concrete failure)   ## Suggestions
 ```
 **G — approval gate**
 ```
