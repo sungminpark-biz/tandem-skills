@@ -60,14 +60,16 @@ docs/design/foundation/
    worker tier (`gemini-4-neon-high` default, or `gemini-4-neon-xhigh` when hitting SKILL's
    Hard/Risk bar: money, auth, concurrency/locks, or data-changing migration except before launch). Status
    `todo` → `done` (reviewed and committed); `blocked: <reason>`. Detail M1 only.
-5. **Review**: write `/tmp/team/<slug>/ls-files.txt` (if code exists) and request files, then run parallel
-   reviewer (`<RUN_AGENT> gemini-4-neon-high team-reviewer`) + dedicated risk-lens reviewer (`<RUN_AGENT>
-   gemini-4-neon-xhigh team-reviewer`, per SKILL Rules: Parallel risk-lens format, `WaitMsBeforeAsync:
-   500`, in one turn) with template R plus: contradictions (decision vs charter, decision vs decision,
-   slice vs decision); a missing expensive decision, or a cheap one listed; over-building against the
-   caps; a safety rule whose cost the stage doesn't justify; M1 really touches every decision; a slice too
-   big or needlessly serialized when a thin `S<m>a` contract slice would unlock parallel slices. Round 2
-   via `<RUN_AGENT> ... <conversation_id>`. ≤2 rounds.
+5. **Review**: write `/tmp/team/<slug>/ls-files.txt` (if code exists) and separate request files
+   (`foundation-req.md` for `neon-high`; `foundation-risk-req.md` for `neon-xhigh` per SKILL Rules:
+   Parallel risk-lens format), then run parallel reviewer (`<RUN_AGENT> gemini-4-neon-high team-reviewer`)
+   + dedicated risk-lens reviewer (`<RUN_AGENT> gemini-4-neon-xhigh team-reviewer`, `WaitMsBeforeAsync:
+   500`, in one turn): `neon-high` checks template R plus contradictions (decision vs charter, decision vs
+   decision, slice vs decision), a missing expensive decision or a cheap one listed, over-building against
+   the caps, a safety rule whose cost the stage doesn't justify, M1 really touching every decision, and a
+   slice too big or needlessly serialized when a thin `S<m>a` contract slice would unlock parallel slices;
+   `neon-xhigh` focuses strictly on risk-related contradictions, missing security/money/data-loss decisions,
+   and safety-rule gaps. Round 2 via `<RUN_AGENT> ... <conversation_id>`. ≤2 rounds.
 6. **Gate**, then end your turn:
    ```
    ## Foundation ready — approval requested
@@ -268,9 +270,12 @@ saying "you implement it" in the request still wins.
    review: raised / fixed / rebutted / deferred and why), then the next milestone in one line. Start it
    only when the user says so.
 
-**Launch**: when the user sets `Stage: live`, run one **`gemini-4-neon-xhigh`** risk review via
-`<RUN_AGENT>` of the auth, customer-data and money code built so far (one parallel reviewer per area),
-turn its findings into fix slices, propose a Change for the safety rules marked `Revisit when: launch` or
+**Launch**: when the user sets `Stage: live`, write `/tmp/team/<slug>/ls-files.txt`, per-area `ast-grep` /
+`grep -rn` refs, and per-area prompt files, then run parallel **`gemini-4-neon-xhigh`** `team-reviewer`
+calls via `<RUN_AGENT>` (`WaitMsBeforeAsync: 500`, 60 tool-call cap each) across the auth, customer-data,
+and money code built so far (one reviewer per area; output sections: `## Verdict: APPROVE | REQUEST_CHANGES`,
+`## Findings` with `file:line`, concrete exploit/failure path, and evidence, and `## Not checked`). Turn its
+findings into fix slices, propose a Change for the safety rules marked `Revisit when: launch` or
 recorded in design docs as not followed before launch, turn design docs' `Deferred` items that only test
 data made safe into fix slices, and add `launch risk review: <date>` to the charter.
 
@@ -291,7 +296,8 @@ expensive decision is needed), or on `/team foundation change: …`.
    old record `superseded by NNN`; update affected `todo` slices; `done` slices built on the old
    decision get a rework slice ("S<k>: move S<n> to NNN").
 5. Resume: revise the affected design-doc sections from what the worktree holds, review that change via
-   `<RUN_AGENT> gemini-4-neon-high team-reviewer` (≤2 rounds), and commit the updated design doc on
-   the milestone branch if inside a milestone run. Inside a milestone run the approved Change is the gate:
-   continue at Build (keep existing `Base:` and `RunStart:` unchanged; a slice whose worker was released
-   restarts with a new worker in its worktree). A feature shows gate G again.
+   `<RUN_AGENT> gemini-4-neon-high team-reviewer` (+ parallel `gemini-4-neon-xhigh` risk-lens reviewer with
+   separate `*-risk-req.md` per SKILL Rules: Parallel risk-lens format if risky; ≤2 rounds), and commit the
+   updated design doc on the milestone branch if inside a milestone run. Inside a milestone run the approved
+   Change is the gate: continue at Build (keep existing `Base:` and `RunStart:` unchanged; a slice whose
+   worker was released restarts with a new worker in its worktree). A feature shows gate G again.

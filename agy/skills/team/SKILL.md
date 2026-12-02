@@ -136,19 +136,25 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
     conditional integrated whole-diff reviews, foundation reviews, milestone whole-diff reviews, and
     re-checks — uses **`gemini-4-neon-high`** (never downgrade a reviewer below `gemini-4-neon-high` —
     never Hydrogen or `neon-medium`).
-  - A **risk reviewer** (and **launch risk review**) — a second parallel `<RUN_AGENT>` call on
-    **`gemini-4-neon-xhigh`** scoped explicitly to a **dedicated risk lens** (money/double-processing/accounting
-    invariants, auth/permissions/tenancy bypass, irreversible data loss or migration rollback,
+  - A **risk reviewer** — a second parallel `<RUN_AGENT>` call on **`gemini-4-neon-xhigh`** scoped
+    explicitly to a **dedicated risk lens** (money/double-processing/accounting invariants,
+    auth/permissions/tenancy bypass, irreversible data loss or migration rollback,
     concurrency/locks/idempotency, secrets and external-service exposure) — joins in the same turn
     (`WaitMsBeforeAsync: 500` when running ≥2 commands in parallel) on both design review and code review
     for money, auth/permissions, every foundation review, and — except before launch — migrations that
     change or drop existing data and customer data; a project's foundation may name more. **Parallel
-    risk-lens format**: whenever `gemini-4-neon-xhigh` runs alongside `gemini-4-neon-high`, instruct it to
-    keep `## Verdict:` (`needs revision | ready` or `APPROVE | REQUEST_CHANGES`) and evidence rules,
-    report *only* risk-lens findings, and omit routine non-risk sections (`## Cut (ponytail)` in R;
-    non-risk `## Spec check`, UI/CSS, and non-risk `## Test check` in C) so it never duplicates
-    `gemini-4-neon-high`. (When `gemini-4-neon-xhigh` runs *without* a parallel `neon-high` reviewer — e.g.
-    a risky milestone whole-diff area or sole reviewer — it checks all requested sections plus the risk lens.)
+    risk-lens format**: whenever `gemini-4-neon-xhigh` runs alongside `gemini-4-neon-high`, write a
+    separate `/tmp/team/<slug>/<name>-risk-req.md` with routine non-risk template sections **pre-removed**
+    (so it aligns cleanly with `team-reviewer`'s "in full" rule and never duplicates `gemini-4-neon-high`):
+    for design/foundation/change (R), include only risk-lens criteria plus `## Critical (evidence
+    required)`, `## Missing`, `## Ambiguous (questions)`, `## Verdict: needs revision | ready` (omit
+    `## Cut (ponytail)` and non-risk sizing/scope checks); for code/whole-diff (C), include only
+    `## Verdict: APPROVE | REQUEST_CHANGES`, risk-lens `## Break it` + risk-path `## Test check`,
+    `## Required changes (file:line + 1-line code quote from diff + concrete failure)`, `## Suggestions`,
+    `## Not checked` (omit routine `## Spec check`, UI/CSS, and non-risk `## Test check`). When
+    `gemini-4-neon-xhigh` runs *without* a parallel `neon-high` reviewer — e.g. a risky milestone
+    whole-diff area/sole reviewer or a standalone **launch risk review** (`foundation.md` Launch) — it
+    runs all requested sections for that review plus the risk lens.
   - Because `team-reviewer` has no tool that writes files or runs commands: before every review, write
     absolute-path file lists (`git ls-files --cached --others --exclude-standard | sed "s|^|$PWD/|"`),
     `ast-grep` (falling back to `grep -rn` for unsupported syntax/text) of the names the design or diff changes, and — for a code review — status and full diff
@@ -157,8 +163,8 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
     `<name>-req.md` under 200KB by referencing paths, never pasting diffs inline).
   - Every review prompt file is self-contained (paths, measured facts, the template) and ends with:
     "Review only: no edits, no DB/MCP writes, no deploys, no tests (the coordinator runs them). Stop
-    after 30 tool calls (60 for a milestone design review, the milestone review or a foundation review)
-    and list what you didn't check."
+    after 30 tool calls (60 for a milestone design review, the milestone review, a foundation review, or a
+    launch risk review) and list what you didn't check."
   - Wait for every reviewer you started, then check each finding against the code yourself (Neon
     coordinator judgment); accept, rebut with evidence, or defer (Deferring a finding).
   - **When Round 2 runs**: run Round 2 (`<name>-r2-req.md` + `<conversation_id>` from `<name>-r1.json`) for
@@ -231,8 +237,9 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
       `ponytail-review` and Round 2 `<conversation_id>`; `git diff HEAD` = combined diff for a single-unit
       fresh whole-diff Round 1), run `ponytail-review` on the fix diff, then immediately run
       `git reset -q HEAD` (always unstage before returning or stopping).
-      - Single-unit feature: run one fresh integrated whole-diff review (`gemini-4-neon-high`, +
-        `gemini-4-neon-xhigh` risk reviewer if risky, template C on `git diff HEAD` noting the fix); if Round 1 returns
+      - Single-unit feature: run one fresh integrated whole-diff review (`gemini-4-neon-high` with template
+        C on `git diff HEAD` noting the fix, + parallel `gemini-4-neon-xhigh` risk reviewer with separate
+        `final-risk-req.md` per Rules: Parallel risk-lens format if risky); if Round 1 returns
         `REQUEST_CHANGES`, repeat the fix cycle above once + Round 2 via `<conversation_id>` on the new
         fix diff (`code review ≤2`).
       - Multi-unit feature: if the fix ran after the integrated whole-diff review started, re-check via
@@ -245,8 +252,9 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
 - **Preflight**, once before the survey:
   - Run `~/.gemini/config/skills/team/run-agent.sh --preflight` (verifies 100% Vertex AI credit env/config,
     `ponytail-review`, `team-reviewer`, and `team-survey`). Any non-zero exit is an immediate stop. If
-    `default_ui_model` in its output is Hydrogen or `default` (unset), note it in one line and confirm
-    `/model` is Gemini 4 Neon (`run-agent.sh` and Orca workers still pin exact Neon/Hydrogen via `--model`).
+    `default_ui_model` in its output is Hydrogen, Neon (Medium), or `default` (unset), note it in one line
+    and confirm `/model` is Gemini 4 Neon (`high`/`xhigh`; `run-agent.sh` and Orca workers still pin exact
+    Neon/Hydrogen via `--model`).
   - Check if the project uses an MCP server (e.g. Supabase/Postgres: `agy mcp list`, or the project's own
     MCP config). If a required project database MCP is disconnected or needs authentication, ask the user
     to authenticate it in `/mcp`, end your turn, and continue when they say it's done. Never work around
@@ -274,9 +282,10 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
      that unit hits the Hard/Risk bar). Otherwise keep **1 unit** in `current`.
 3. **Design review** (template R): write `/tmp/team/<slug>/ls-files.txt` (`git ls-files --cached --others
    --exclude-standard | sed "s|^|$PWD/|"`), `ast-grep` (or `grep -rn` fallback) of the names the design changes, and
-   `/tmp/team/<slug>/design-req.md` (paths, measured facts, template R), then run `<RUN_AGENT>
-   gemini-4-neon-high team-reviewer` (+ parallel risk reviewer on `gemini-4-neon-xhigh` with a dedicated
-   risk-lens prompt and `WaitMsBeforeAsync: 500` if applicable) in one turn. For parallel units, the design review also verifies
+   `/tmp/team/<slug>/design-req.md` (paths, measured facts, template R) — plus separate
+   `/tmp/team/<slug>/design-risk-req.md` per Rules: Parallel risk-lens format when applicable — then run
+   `<RUN_AGENT> gemini-4-neon-high team-reviewer` (+ parallel `gemini-4-neon-xhigh team-reviewer` with
+   `WaitMsBeforeAsync: 500` if applicable) in one turn. For parallel units, the design review also verifies
    zero file overlap and independent compilability against `HEAD`. Run Round 2 via `<conversation_id>` if
    Round 1 returned `needs revision` or if any Critical was rebutted or deferred.
 4. **Gate** (template G): show it (naming each unit's exact `antigravity · <model>` and parallel layout),
@@ -320,7 +329,8 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
      - `<RUN_AGENT> gemini-4-neon-high team-reviewer` with template C (`WaitMsBeforeAsync: 500`, point
        to the design's sections rather than restating rules);
      - if that unit triggers the Risk rule, also start the parallel **risk reviewer** via `<RUN_AGENT>
-       gemini-4-neon-xhigh team-reviewer` (dedicated risk-lens prompt, `WaitMsBeforeAsync: 500`);
+       gemini-4-neon-xhigh team-reviewer` with a separate `/tmp/team/<slug>/<unit>-risk-req.md` per Rules:
+       Parallel risk-lens format (`WaitMsBeforeAsync: 500`);
      - inspect `<unit>-diff.patch`, apply `ponytail-review`, and re-run that unit's narrow DoD (minus
        `after <step>` commands).
    - Judge each finding and `ponytail-review` item against the code yourself (never cut validation,
@@ -349,8 +359,9 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
        write `git diff HEAD` (`final-diff.patch`), `final-ls-files.txt`, and `final-refs.txt` to
        `/tmp/team/<slug>/`, then immediately run `git reset -q HEAD`; **in one parallel turn** start the
        **full suites** AND a fresh **integrated whole-diff review** (`<RUN_AGENT> gemini-4-neon-high
-       team-reviewer`, one per area if >30 files; add parallel `gemini-4-neon-xhigh` risk reviewer only
-       if any unit triggered the Risk rule) with template C plus: *"Prior unit reviews and passing tests are not
+       team-reviewer`, one per area if >30 files, with template C; if any unit triggered the Risk rule, add
+       a parallel `gemini-4-neon-xhigh` risk reviewer using a separate `final-risk-req.md` per Rules:
+       Parallel risk-lens format) plus: *"Prior unit reviews and passing tests are not
        evidence: check the combined diff afresh, especially cross-unit conflicts and regressions."* If the
        whole-diff review or full suites require fixes, run the combined fix round (Rules: Tests).
 7. **Report** (template T).

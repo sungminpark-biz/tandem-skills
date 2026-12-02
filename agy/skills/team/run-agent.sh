@@ -59,7 +59,7 @@ def check_vertex_billing() -> tuple[str, str]:
             and (
                 norm in ALLOWED_MODELS
                 or norm in ("gemini-4-neon", "gemini-4-hydrogen")
-                or bool(re.match(r"^gemini 4(?:[- (]+)(neon|hydrogen)\b", norm))
+                or bool(re.fullmatch(r"gemini 4 (neon|hydrogen)(?: \((?:medium|high|xhigh|extra high)\))?", norm))
             )
         )
         if active_ui_model and not is_allowed_ui:
@@ -93,8 +93,7 @@ def parse_agy_json(stdout: str) -> dict:
 
 
 def main() -> None:
-    skill_dir = pathlib.Path(__file__).resolve().parent
-    config_root = skill_dir.parent.parent  # ~/.gemini/config
+    config_root = pathlib.Path(os.environ.get("AGY_CONFIG_DIR") or (pathlib.Path.home() / ".gemini" / "config"))
 
     if len(sys.argv) == 2 and sys.argv[1] == "--preflight":
         project, active_ui_model = check_vertex_billing()
@@ -171,8 +170,10 @@ def main() -> None:
     except FileNotFoundError:
         fail("'agy' executable not found on PATH", code=127)
     except subprocess.TimeoutExpired as exc:
+        t_out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        t_err = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
         out_file.write_text(
-            json.dumps({"status": "TIMEOUT", "timeout_sec": timeout_sec, "stdout": exc.stdout or "", "stderr": exc.stderr or ""}, ensure_ascii=False, indent=2),
+            json.dumps({"status": "TIMEOUT", "timeout_sec": timeout_sec, "stdout": t_out, "stderr": t_err}, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
         fail(f"agy timed out after {timeout_sec}s", code=124)
