@@ -61,8 +61,8 @@ docs/design/foundation/
    Hard/Risk bar: money, auth, concurrency/locks, or data-changing migration except before launch). Status
    `todo` → `done` (reviewed and committed); `blocked: <reason>`. Detail M1 only.
 5. **Review**: write `/tmp/team/<slug>/ls-files.txt` (if code exists) and request files, then run parallel
-   reviewer (`<RUN_AGENT> gemini-4-neon-high team-reviewer`) + cross-model risk reviewer (`<RUN_AGENT>
-   gemini-4-carbon-high team-reviewer`, `WaitMsBeforeAsync:
+   reviewer (`<RUN_AGENT> gemini-4-neon-high team-reviewer`) + dedicated risk-lens reviewer (`<RUN_AGENT>
+   gemini-4-neon-xhigh team-reviewer`, per SKILL Rules: Parallel risk-lens format, `WaitMsBeforeAsync:
    500`, in one turn) with template R plus: contradictions (decision vs charter, decision vs decision,
    slice vs decision); a missing expensive decision, or a cheap one listed; over-building against the
    caps; a safety rule whose cost the stage doesn't justify; M1 really touches every decision; a slice too
@@ -109,7 +109,8 @@ saying "you implement it" in the request still wins.
    foundation already settled.
 3. **One design review** (write `ls-files.txt` and `ast-grep` / `grep -rn` files to `/tmp/team/<m-slug>/`, then run
    `<RUN_AGENT> gemini-4-neon-high team-reviewer` with template R; add the parallel
-   `gemini-4-carbon-high` risk reviewer with `WaitMsBeforeAsync: 500` if any slice is risky; a big
+   `gemini-4-neon-xhigh` risk reviewer per SKILL Rules: Parallel risk-lens format with `WaitMsBeforeAsync:
+   500` if any slice is risky; a big
    milestone gets one `gemini-4-neon-high` reviewer per group of slices; Round 2 via
    `<conversation_id>` per SKILL Rules), ≤2 rounds.
 4. **Milestone gate**, then end your turn:
@@ -118,7 +119,7 @@ saying "you implement it" in the request still wins.
    Design doc · product plan: its assumptions, or none (why) · implementer per slice (exact
    `antigravity · gemini-4-neon-high` default, Hard/Risk slices `antigravity ·
    gemini-4-neon-xhigh` with reason — 100% Vertex credits; you may change any slice's allowed
-   `gemini-4-*` tier here) · slices in order (parallel fan-out waves marked), one line each · shared
+   `gemini-4-neon-*` / `gemini-4-hydrogen-*` tier here) · slices in order (parallel fan-out waves marked), one line each · shared
    interfaces and migrations · risky slices · review: raised / accepted / rebutted / deferred · repo lines
    not followed (foundation, GEMINI.md, CLAUDE.md, guides), and why · design doc committed first, then
    each slice ends with a local commit of its own files (no push; a fix from the full suites, an `after`
@@ -158,7 +159,7 @@ saying "you implement it" in the request still wins.
        worktree stays clean for streaming `git cherry-pick`; then **end your turn** (no polling).
    - **Streaming per-slice review**: as **each** slice settles (`worker_done`), immediately run `SKILL.md`
      Step 6 (`git status --porcelain -uall` scope check + `git add -N` + `<RUN_AGENT>
-     gemini-4-neon-high team-reviewer` + parallel `gemini-4-carbon-high` risk reviewer if risky +
+     gemini-4-neon-high team-reviewer` + parallel `gemini-4-neon-xhigh` risk reviewer if risky +
      `ponytail-review` + narrow DoD + fix/Round-2 rules) in that slice's worktree without waiting for
      slower sibling slices.
    - **Approved slice commit & streaming unblock**: commit locally **only** that slice's assigned files
@@ -178,7 +179,8 @@ saying "you implement it" in the request still wins.
      per SKILL Rules: Tests): run one fix round in the milestone worktree (`gemini-4-neon-high`, or
      `gemini-4-neon-xhigh` if risky/struggling), `git add -N` on any newly created `??` fix files, write
      status/diff (`git diff HEAD`)/ls-files/refs to `/tmp/team/<m-slug>/`, `git reset -q HEAD`, review
-     with template C (`gemini-4-neon-high`, + `gemini-4-carbon-high` if risky; ≤2 rounds) +
+     with template C (`gemini-4-neon-high`, + parallel `gemini-4-neon-xhigh` risk reviewer per SKILL Rules:
+     Parallel risk-lens format if risky; ≤2 rounds) +
      `ponytail-review`, commit locally, then re-run any needed post-review step and `after <step>`; still
      failing or not approved → `Stopping` (slice stays `done (apply pending: <step>)`).
      Right after a slice reaches plain `done`, if any queued slice now has every dependency at plain
@@ -195,8 +197,9 @@ saying "you implement it" in the request still wins.
      (`WaitMsBeforeAsync: 500` in one turn), one per area — one for ≤30 files, else up to 3 (e.g. data and
      server code; screens and tests; docs and production steps) — with the prompt below. When any reviewed
      slice is risky, run the data and server area (or the sole reviewer for ≤30 files) on
-     `gemini-4-carbon-high` instead of adding a separate risk reviewer so it reads the risky slices with
-     cross-model scrutiny (never use `gemini-4-carbon-high` on non-risk runs). Check each reviewer's
+     `gemini-4-neon-xhigh` instead of adding a separate risk reviewer: it runs **all** sections of the
+     whole-diff prompt below (never omitting general sections since no separate `neon-high` reviewer covers
+     its area) while also auditing the risky slices with the risk lens at `xhigh` depth. Check each reviewer's
      findings against the code as it returns. Once the suites have finished too, one fix round takes the
      accepted findings, those marked `→ milestone fix` (full milestone only) and suite failures that need
      a fix (SKILL Rules: Tests): launch a worker in the milestone worktree (`gemini-4-neon-xhigh` if any
@@ -209,7 +212,8 @@ saying "you implement it" in the request still wins.
      ... <conversation_id>` on the whole-diff reviewers whose findings it fixes — the rest of it
      (`→ milestone fix` items, suite fixes) goes to the whole-diff reviewer of its area, or, in a 1-slice
      partial run where a full-suite fix ran, to a fresh `gemini-4-neon-high` whole-diff template C
-     reviewer on `git diff <RunStart>` (+ `gemini-4-carbon-high` risk reviewer if risky; if Round 1 returns
+     reviewer on `git diff <RunStart>` (+ parallel `gemini-4-neon-xhigh` risk reviewer per SKILL Rules:
+     Parallel risk-lens format if risky; if Round 1 returns
      `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A`, run one follow-up fix, `git add
      -N` on new `??` files, rewrite `/tmp/team/<m-slug>/` files with fix-only `git diff`, run
      `ponytail-review`, `git reset -q HEAD`, and run Round 2 via `<conversation_id>`, `code review ≤2`) —
@@ -264,7 +268,7 @@ saying "you implement it" in the request still wins.
    review: raised / fixed / rebutted / deferred and why), then the next milestone in one line. Start it
    only when the user says so.
 
-**Launch**: when the user sets `Stage: live`, run one **`gemini-4-carbon-high`** risk review via
+**Launch**: when the user sets `Stage: live`, run one **`gemini-4-neon-xhigh`** risk review via
 `<RUN_AGENT>` of the auth, customer-data and money code built so far (one parallel reviewer per area),
 turn its findings into fix slices, propose a Change for the safety rules marked `Revisit when: launch` or
 recorded in design docs as not followed before launch, turn design docs' `Deferred` items that only test
@@ -280,8 +284,8 @@ expensive decision is needed), or on `/team foundation change: …`.
    slice `blocked: <reason>`. Without Orca, ask the user to stop their session.
 2. New decision record (`proposed`) superseding the old one; a charter edit gets a dated change line
    (the Neon coordinator drafts both; the user decides).
-3. Review: parallel reviewer (`<RUN_AGENT> gemini-4-neon-high team-reviewer`) + cross-model risk reviewer
-   (`<RUN_AGENT> gemini-4-carbon-high team-reviewer`, `WaitMsBeforeAsync: 500`) on what the change touches, ≤2 rounds (Round 2 via `<conversation_id>`). Show
+3. Review: parallel reviewer (`<RUN_AGENT> gemini-4-neon-high team-reviewer`) + dedicated risk-lens reviewer
+   (`<RUN_AGENT> gemini-4-neon-xhigh team-reviewer`, per SKILL Rules: Parallel risk-lens format, `WaitMsBeforeAsync: 500`) on what the change touches, ≤2 rounds (Round 2 via `<conversation_id>`). Show
    it; end your turn.
 4. Rejected → record `rejected`, charter edit reverted, slice back to its status. Approved → `accepted`,
    old record `superseded by NNN`; update affected `todo` slices; `done` slices built on the old

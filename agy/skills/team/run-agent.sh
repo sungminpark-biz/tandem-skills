@@ -11,19 +11,17 @@ Usage:
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
 ALLOWED_MODELS = {
-    "gemini-4-neon-low",
     "gemini-4-neon-medium",
     "gemini-4-neon-high",
     "gemini-4-neon-xhigh",
-    "gemini-4-carbon-medium",
-    "gemini-4-carbon-high",
+    "gemini-4-hydrogen-medium",
     "gemini-4-hydrogen-high",
     "gemini-4-hydrogen-xhigh",
-    "gemini-4-hydrogen-medium",
 }
 ALLOWED_AGENTS = {"team-reviewer", "team-survey"}
 MAX_PROMPT_BYTES = 200_000
@@ -55,11 +53,19 @@ def check_vertex_billing() -> tuple[str, str]:
         if provider not in ("", "vertex", "vertex-ai"):
             fail(f"settings.json has non-Vertex modelProvider='{provider}'; refusing execution")
         active_ui_model = str(cfg.get("model") or "").strip()
-        low = active_ui_model.lower()
-        if active_ui_model and not ("gemini 4" in low or low.startswith("gemini-4-")):
+        norm = re.sub(r"\s+", " ", active_ui_model.lower())
+        is_allowed_ui = (
+            "carbon" not in norm
+            and (
+                norm in ALLOWED_MODELS
+                or norm in ("gemini-4-neon", "gemini-4-hydrogen")
+                or bool(re.match(r"^gemini 4(?:[- (]+)(neon|hydrogen)\b", norm))
+            )
+        )
+        if active_ui_model and not is_allowed_ui:
             fail(
-                f"settings.json default model '{active_ui_model}' is not Gemini 4; "
-                "switch /model to Gemini 4 Neon, Carbon, or Hydrogen for 100% Vertex Gemini 4 execution"
+                f"settings.json default model '{active_ui_model}' is not an allowed Gemini 4 Neon/Hydrogen model; "
+                "switch /model to Gemini 4 Neon or Hydrogen for 100% Vertex Neon/Hydrogen execution (Carbon is disabled)"
             )
     return project, active_ui_model
 
