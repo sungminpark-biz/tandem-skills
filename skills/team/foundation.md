@@ -133,11 +133,12 @@ the request ("you implement it") still wins.
    - Post-review steps: Claude's → run them, then the commands marked `after <step>`; the user's → mark
      `done (apply pending: <step>)` and stop; on their "done", run the marked commands and continue (no
      new gate; keep existing `RunStart:`). If an `after <step>` command fails (not a base-commit/flaky
-     failure per SKILL Rules: Tests): run one fix round in the milestone worktree, `git add -N` on newly
-     created `??` fix files (excluding `docs/design/`), template C code review (different model per SKILL
-     Rules, + risk reviewer if risky; ≤2 rounds) + `ponytail-review`, commit locally, then re-run any
-     needed post-review step and `after <step>`; still failing or not approved → `git reset -q HEAD` and
-     `Stopping` (slice stays `done (apply pending: <step>)`).
+     failure per SKILL Rules: Tests): run one fix round in the milestone worktree, review the fix via
+     `SKILL.md` Step 6 (including `git add -N` excluding `docs/design/`, template C + risk reviewer if risky,
+     `## Not checked`, Round 2 staging/reset, and `ponytail-review`), stage all fix files (`git add -A -- .
+     ':!docs/design/' && git add -u -- docs/design/`) and commit locally, then re-run any needed post-review
+     step and `after <step>`; still failing or not approved → `git reset -q HEAD` and `Stopping` (slice stays
+     `done (apply pending: <step>)`).
    - End of the run, every approved slice committed: in one message Claude starts the full suites once
      (`run_in_background`, `timeout` 7200000) and — when **either** (a) every slice of the milestone is
      now `done` (full **milestone review** on `git diff <Base>..HEAD`), **or** (b) a partial run
@@ -152,25 +153,24 @@ the request ("you implement it") still wins.
      Once the suites have finished too, one fix round takes the accepted findings, those marked
      `→ milestone fix` (full milestone only) and suite failures that need a fix (SKILL Rules: Tests): a
      worker in the milestone worktree, told which files the fixes may touch (the doc's Scope doesn't limit
-     it); run `git add -N` only on newly created `??` fix files (excluding `docs/design/`); run Round 2 on
-     the whole-diff reviewers whose findings it fixes per SKILL Rules: Rounds (SendMessage on fix-only
-     `git diff` for small fixes with zero unchecked code; a fresh reviewer on `git diff <Base>` for full
-     milestone or `git diff <RunStart>` for partial milestone — without `..HEAD`, so the uncommitted fix is
-     included — plus Round 1 summary and unchecked paths otherwise) — the rest of it (`→ milestone fix`
-     items, suite fixes) goes to the whole-diff reviewer of its area, or, in a 1-slice partial run where a
-     full-suite fix ran, to a fresh whole-diff template C reviewer on `git diff <RunStart>` (without
-     `..HEAD`, so the uncommitted fix is included; + risk reviewer if risky; if Round 1 returns
-     `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A -- . ':!docs/design/'`, run one
-     follow-up fix, `git add -N` on new `??` files, run `ponytail-review` on fix-only `git diff`, then
-     Round 2 per SKILL Rules: Rounds — SendMessage keeping staged fix-only `git diff` for small fixes, or
-     `git reset -q HEAD` + temporary `git add -N` on new `??` fix files + fresh reviewer on
-     `git diff <RunStart>` otherwise; `code review ≤2`) — and `ponytail-review` runs on the fix-only
-     `git diff`; then stage all fix files (`git add -A -- . ':!docs/design/'` so any unstaged Round 2 fix is
-     included, excluding untracked `docs/design/`) and make one local commit, which deletes the
-     `→ milestone fix` items it fixed from `Deferred`, and the re-runs SKILL Rules: Tests names (on
-     rejection or stop, run `git reset -q HEAD` so no staged or `intent-to-add` entries linger). Doc-only fixes Claude makes itself, in the same
-     commit, re-checked by the reviewers whose findings they fix; a foundation line changes here only to
-     apply an `accepted` decision record (anything else: Change).
+     it) — apply any doc-only fixes Claude makes itself before Round 2 (a foundation line changes here only
+     to apply an `accepted` decision record; anything else: Change); run `git add -N` only on newly created
+     `??` fix files (excluding `docs/design/`); run Round 2 on the whole-diff reviewers whose findings it
+     fixes per SKILL Rules: Rounds (SendMessage on fix-only `git diff` for small fixes with zero unchecked
+     code; a fresh reviewer on `git diff <Base>` for full milestone or `git diff <RunStart>` for partial
+     milestone — without `..HEAD`, so the uncommitted fix is included — plus Round 1 summary and unchecked
+     paths otherwise) — the rest of it (`→ milestone fix` items, suite fixes) goes to the whole-diff reviewer
+     of its area, or, in a 1-slice partial run where a full-suite fix ran, to a fresh whole-diff template C
+     reviewer on `git diff <RunStart>` (without `..HEAD`, so the uncommitted fix is included; + risk reviewer
+     if risky; if Round 1 returns `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A -- .
+     ':!docs/design/'`, run one follow-up fix, `git add -N` on new `??` files excluding `docs/design/`, run
+     `ponytail-review` on fix-only `git diff`, then — keeping that staged + `add -N` state intact through
+     Round 2 so live `git diff` (Resumed) and `git diff <RunStart>` (Fresh-eyes) work simultaneously — run
+     Round 2 per SKILL Rules: Rounds, `code review ≤2`) — and `ponytail-review` runs on the fix-only
+     `git diff`; then stage all fix and tracked doc-only files (`git add -A -- . ':!docs/design/' && git add
+     -u -- docs/design/`, keeping untracked `docs/design/` excluded) and make one local commit, which deletes
+     the `→ milestone fix` items it fixed from `Deferred`, and the re-runs SKILL Rules: Tests names (on
+     rejection or stop, run `git reset -q HEAD` so no staged or `intent-to-add` entries linger).
      ```
      <Full milestone: "The finished milestone, reviewed whole" | Partial run (≥2 slices): "Partial milestone
      run (slices <S…> only — ignore unbuilt slices), reviewed whole">: worktree <path>, <`git diff <Base>..HEAD`
@@ -214,10 +214,12 @@ the request ("you implement it") still wins.
    says so.
 
 **Launch**: when the user sets `Stage: live`, run one risk review of the auth, customer-data and money
-code built so far (one reviewer per area), turn its findings into fix slices, propose a Change for the
-safety rules marked `Revisit when: launch` or recorded in design docs as not followed before
-launch, turn design docs' `Deferred` items that only test data made safe into fix slices, and add
-`launch risk review: <date>` to the charter.
+code built so far (one reviewer per area, 60 tool-call cap each); resolve any unchecked auth/customer-data/money
+code paths in `## Not checked` before recording completion (verify ≤3 directly, or run one targeted follow-up
+reviewer per area; if >3 still remain, stop and report the partial audit without marking the charter). Turn
+its findings into fix slices, propose a Change for the safety rules marked `Revisit when: launch` or recorded
+in design docs as not followed before launch, turn design docs' `Deferred` items that only test data made
+safe into fix slices, and add `launch risk review: <date>` to the charter.
 
 ## Change
 Entered when a design, build or review shows a charter line or accepted decision is wrong (or a new

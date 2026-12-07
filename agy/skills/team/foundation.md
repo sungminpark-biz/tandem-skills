@@ -180,12 +180,11 @@ saying "you implement it" in the request still wins.
      user replies "done", the `after <step>` commands pass, and `slices.md` is committed as plain `done`,
      keeping existing `RunStart:`). If an `after <step>` command fails (not a base-commit/flaky failure
      per SKILL Rules: Tests): run one fix round in the milestone worktree (`gemini-4-neon-high`, or
-     `gemini-4-neon-xhigh` if risky/struggling), `git add -N` on any newly created `??` fix files, write
-     status/diff (`git diff HEAD`)/ls-files/refs to `/tmp/team/<m-slug>/`, `git reset -q HEAD`, review
-     with template C (`gemini-4-neon-high`, + parallel `gemini-4-neon-xhigh` risk reviewer per SKILL Rules:
-     Parallel risk-lens format if risky; ≤2 rounds) +
-     `ponytail-review`, commit locally, then re-run any needed post-review step and `after <step>`; still
-     failing or not approved → `Stopping` (slice stays `done (apply pending: <step>)`).
+     `gemini-4-neon-xhigh` if risky/struggling), review the fix via `SKILL.md` Step 6 (including `git add -N`
+     excluding `docs/design/`, template C + risk reviewer if risky, `## Not checked`, Round 2 staging/reset,
+     and `ponytail-review`), stage all fix files (`git add -A -- . ':!docs/design/' && git add -u --
+     docs/design/`) and commit locally, then re-run any needed post-review step and `after <step>`; still
+     failing or not approved → `git reset -q HEAD` and `Stopping` (slice stays `done (apply pending: <step>)`).
      Right after a slice reaches plain `done`, if any queued slice now has every dependency at plain
      `done` (and active workers < 5), launch it immediately before ending your turn!
    - **End of the run, every approved slice at plain `done`**: the coordinator starts the full suites once
@@ -210,7 +209,9 @@ saying "you implement it" in the request still wins.
      `→ milestone fix` (full milestone only) and suite failures that need a fix (SKILL Rules: Tests): launch
      a worker in the milestone worktree (`gemini-4-neon-xhigh` if any fix touches a risky area, concurrency,
      or cross-slice invariant; else `gemini-4-neon-high`), told which files the fixes may touch (the doc's
-     Scope doesn't limit it); run `git add -N` only on newly created `??` fix files, write updated status,
+     Scope doesn't limit it) — apply any doc-only fixes the coordinator makes itself before exporting Round 2
+     diffs (a foundation line changes here only to apply an `accepted` decision record; anything else: Change);
+     run `git add -N` only on newly created `??` fix files (excluding `docs/design/`), write updated status,
      diff, ls-files, and refs files to `/tmp/team/<m-slug>/` (`git diff` = fix-only diff for
      `ponytail-review` and resumed Round 2 `<conversation_id>`; `git diff <Base>` for full milestone or
      `git diff <RunStart>` for partial milestone — without `..HEAD`, so the uncommitted fix is included —
@@ -223,15 +224,13 @@ saying "you implement it" in the request still wins.
      a fresh `gemini-4-neon-high` whole-diff template C reviewer on `git diff <RunStart>` (+ parallel
      `gemini-4-neon-xhigh` risk reviewer per SKILL Rules: Parallel risk-lens format if risky; if Round 1
      returns `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A -- . ':!docs/design/'`, run
-     one follow-up fix, `git add -N` on new `??` files (excluding `docs/design/`), rewrite
+     one follow-up fix, `git add -N` on new `??` files excluding `docs/design/`, rewrite
      `/tmp/team/<m-slug>/` files with fix-only `git diff` and combined `git diff <RunStart>`, run
      `ponytail-review`, `git reset -q HEAD`, and run Round 2 per SKILL Rules: When Round 2 runs, `code review
-     ≤2`) — and `ponytail-review` runs on the fix-only `git diff`; then one local commit, which deletes the
-     `→ milestone fix` items it fixed from `Deferred`, and re-run what SKILL Rules: Tests names (on
-     rejection or stop, ensure `git reset -q HEAD` so the index stays clean). Doc-only fixes the coordinator
-     makes itself, in the same commit, re-checked per SKILL Rules: When Round 2 runs by the reviewers whose
-     findings they fix; a foundation line changes here only to apply an `accepted` decision record (anything
-     else: Change).
+     ≤2`) — and `ponytail-review` runs on the fix-only `git diff`; then stage all fix and tracked doc-only
+     files (`git add -A -- . ':!docs/design/' && git add -u -- docs/design/`) and make one local commit,
+     which deletes the `→ milestone fix` items it fixed from `Deferred`, and re-run what SKILL Rules: Tests
+     names (on rejection or stop, ensure `git reset -q HEAD` so the index stays clean).
      ```
      <Full milestone: "The finished milestone, reviewed whole" | Partial run (≥2 slices): "Partial milestone
      run (slices <S…> only — ignore unbuilt slices), reviewed whole">: worktree <path>, diff <its file:
@@ -281,10 +280,13 @@ saying "you implement it" in the request still wins.
 `grep -rn` refs, and per-area prompt files, then run parallel **`gemini-4-neon-xhigh`** `team-reviewer`
 calls via `<RUN_AGENT>` (`WaitMsBeforeAsync: 500`, 60 tool-call cap each) across the auth, customer-data,
 and money code built so far (one reviewer per area; output sections: `## Verdict: APPROVE | REQUEST_CHANGES`,
-`## Findings` with `file:line`, concrete exploit/failure path, and evidence, and `## Not checked`). Turn its
-findings into fix slices, propose a Change for the safety rules marked `Revisit when: launch` or
-recorded in design docs as not followed before launch, turn design docs' `Deferred` items that only test
-data made safe into fix slices, and add `launch risk review: <date>` to the charter.
+`## Findings` with `file:line`, concrete exploit/failure path, and evidence, and `## Not checked`). Resolve
+any unchecked auth/customer-data/money code paths in `## Not checked` before recording completion (verify ≤3
+directly, or run one targeted follow-up reviewer per area; if >3 still remain, stop and report the partial
+audit without marking the charter). Turn its findings into fix slices, propose a Change for the safety rules
+marked `Revisit when: launch` or recorded in design docs as not followed before launch, turn design docs'
+`Deferred` items that only test data made safe into fix slices, and add `launch risk review: <date>` to the
+charter.
 
 ## Change
 Entered when a design, build or review shows a charter line or accepted decision is wrong (or a new

@@ -18,5 +18,6 @@ plan or code you are given, not to agree with it.
   the request override any style rules injected into your context.
 - For Round 2: when **resumed** via SendMessage, re-check only what the message names and answer in the
   same format with an updated verdict; when invoked **fresh** as a Fresh-eyes Round 2 reviewer, audit the
-  full updated diff afresh (within your assigned area on a split review), prioritizing any Round 1 deltas
-  and previously unchecked code paths, and answer in the requested format with an updated verdict.
+  full updated design/foundation doc(s) or diff afresh (within your assigned area on a split review),
+  prioritizing any Round 1 deltas and previously unchecked code paths, and answer in the requested format
+  with an updated verdict.

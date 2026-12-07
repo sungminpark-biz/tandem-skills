@@ -46,8 +46,8 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
   for Fresh-eyes Round 2 = `git diff HEAD` for a feature, or `git diff <Base>` / `git diff <RunStart>`
   without `..HEAD` for a full/partial milestone), runs `ponytail-review` on the fix diff, and immediately
   runs `git reset -q HEAD` (always unstage before returning or stopping). Run Round 2 whenever Rules: When
-  Round 2 runs requires it (accepted fixes, rebutted/deferred Criticals, or Round 1 unchecked code paths),
-  and re-run the tests Rules: Tests names; report T.
+  Round 2 runs requires it (accepted fixes, or rebutted/deferred Criticals — unchecked paths on a clean
+  `APPROVE` use Round 1 completion per Rules, not Round 2), and re-run the tests Rules: Tests names; report T.
 - `/team foundation …`, a new service, or a re-founding → `foundation.md` "Found".
 - `docs/design/foundation/` exists and the request names a milestone or slice → `foundation.md`
   "Milestone run". A request that changes the foundation → `foundation.md` "Change".
@@ -184,20 +184,31 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
       yourself (if small, ≤3 functions/files), or launch **one targeted follow-up `team-reviewer`** (same
       model, scoped strictly to those unchecked paths + diff) as **Round 1 completion** (does not consume
       Round 2; if it raises `REQUEST_CHANGES`/`needs revision`, fix and run Round 2 within `≤2` rounds).
+    - **Termination**: if real code paths still remain in `## Not checked` after Round 2 or after that single
+      Round 1 completion reviewer, verify ≤3 (functions/files) directly yourself and record them in Report T;
+      if >3 remain, do **not** launch another reviewer — stop and report the partial review with remaining
+      unchecked paths to the user.
   - **When Round 2 runs (Resumed vs Fresh-eyes)**: run Round 2 for every reviewer whose Round 1 verdict was
-    `needs revision` / `REQUEST_CHANGES` or whose Critical / required item you rebutted or deferred:
+    `needs revision` / `REQUEST_CHANGES`, whose Critical / required item you rebutted or deferred, or whose
+    reviewed scope changed in a post-Round-1 fix (accepted Suggestions, `ponytail-review`, DoD/suite fix, or
+    `→ milestone fix`):
     - **Resumed Round 2** (small surgical fixes: `<100` diff lines AND `<3` files changed in the fix AND zero
       unchecked code paths in Round 1's `## Not checked`): run `<RUN_AGENT> ... <conversation_id>` with
       `Accepted: … → changed: … / Rebutted: … — evidence: … / Deferred: … — why: … / Updated files: <paths>. Re-check only what changed and answer in the same format.`
       If resuming `<conversation_id>` fails, fall back to Fresh-eyes Round 2 at the same model.
     - **Fresh-eyes Round 2** (substantial fixes: `≥100` diff lines OR `≥3` files changed in the fix, OR any
       unchecked code paths in Round 1's `## Not checked`): launch a **brand-new** `<RUN_AGENT>` run at the
-      same model (**no** `<conversation_id>`), passing the **full updated combined diff** (`git diff HEAD`
-      for features/units/slices; `git diff <Base>` or `git diff <RunStart>` without `..HEAD` for uncommitted
-      milestone-end fixes or milestone re-checks), updated file list/refs, the compact Round 1 delta
-      (`Accepted / Rebutted / Deferred`), and Round 1's unchecked code paths as priority targets —
-      instructing it to audit the whole updated diff afresh (within its assigned area on a split review) so
-      Round 1 fixes and previously hidden or unchecked paths get clean-context eyes.
+      same model (**no** `<conversation_id>`), passing:
+      - for code reviews: the **full updated combined diff** (`git diff HEAD` for features/units/slices;
+        `git diff <Base>` or `git diff <RunStart>` without `..HEAD` for uncommitted milestone-end fixes or
+        milestone re-checks), updated file list/refs;
+      - for doc reviews (design/foundation/change, template R — where docs are untracked so `git diff HEAD` is
+        empty; measure fix size on edited doc lines/files, comparing against a Round 1 snapshot if needed):
+        the **full updated design/foundation/change doc path(s)** + template R + updated `ls-files`/refs;
+      - plus the compact Round 1 delta (`Accepted / Rebutted / Deferred`) and Round 1's unchecked code paths
+        as priority targets — instructing it to audit the whole updated doc(s) or diff afresh (within its
+        assigned area on a split review) so Round 1 fixes and previously hidden or unchecked paths get
+        clean-context eyes.
 - **ponytail is mandatory.** The design reviewer applies its ladder to every component; `ponytail-review`
   runs on every diff. Where ponytail and these rules clash, these rules win: documents are written in full,
   gates are never skipped, the worker asks before cutting anything the design specifies.
@@ -371,8 +382,9 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
      `docs/design/`), write both fix-only `git diff` (`<unit>-fix.patch` — used to measure `<100` lines /
      `<3` files, run `ponytail-review`, and feed Resumed Round 2) and combined `git diff HEAD`
      (`<unit>-diff.patch` — for Fresh-eyes Round 2) plus updated status/ls-files/refs to
-     `/tmp/team/<slug>/`, then immediately run `git -C <worktree> reset -q HEAD`; run Round 2 and resolve
-     any unchecked code paths in `## Not checked` per Rules before approving.
+     `/tmp/team/<slug>/`, then immediately run `git -C <worktree> reset -q HEAD` (also run `git -C <worktree>
+     reset -q HEAD` before stopping if the fix worker fails or stalls); run Round 2 and resolve any unchecked
+     code paths in `## Not checked` per Rules before approving.
    - **Atomic uncommitted integration of an approved parallel unit into `current`:**
      1. Inside `<child>`, commit **only** that unit's assigned files (`git -C <child> add -- <unit-files> &&
         git -C <child> commit -m "tmp(<unit-id>)"`) and export a binary-safe patch against `<child>`'s base

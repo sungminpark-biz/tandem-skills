@@ -38,11 +38,10 @@ section you are in, before your next step.
 - A request to re-check or re-review work this skill already reported ("check it thoroughly")
   → Feature step 6 with fresh reviewers: feature (template C) or full/partial milestone (`foundation.md`
   Build prompt minus no-tests line). Resolve `## Not checked` per Rules. For accepted fixes, Claude edits
-  itself (uncommitted) after `git add -A -- . ':!docs/design/'` (`git add -N` on new `??` files), runs
-  `ponytail-review` on fix-only `git diff`, then Round 2 on another model per Rules: Rounds (resumed
-  live `git diff` for small fixes; Fresh-eyes on `git diff HEAD` for features or `git diff <Base>`/`<RunStart>`
-  without `..HEAD` for milestones after `git reset -q HEAD` + temp `add -N`), `git reset -q HEAD`,
-  re-runs Rules: Tests; report T.
+  itself (uncommitted) after `git add -A -- . ':!docs/design/'` (`git add -N` on new `??` files excl.
+  `docs/design/`), runs `ponytail-review` on fix-only `git diff`, keeps staged state through Round 2 on
+  another model per Rules: Rounds (live `git diff` + `git diff HEAD`/`<Base>`/`<RunStart>` work together),
+  then `git reset -q HEAD` and re-runs Rules: Tests; report T.
 - `/team foundation …`, a new service, or a re-founding → `foundation.md` "Found".
 - `docs/design/foundation/` exists and the request names a milestone or slice → `foundation.md`
   "Milestone run". A request that changes the foundation → `foundation.md` "Change".
@@ -105,20 +104,20 @@ section you are in, before your next step.
   copy outside the repo with the change reverted. Stop after 45 tool calls (60 for milestone design,
   integrated/milestone whole-diff, foundation, or launch risk reviews) and list what you didn't check."
   Wait for every reviewer, verify each finding against the code; accept, rebut with evidence, or defer
-  (Deferring a finding). Unchecked code/caller/diff paths in `## Not checked` (excluding env limits like
-  tests, live APIs or devices) block full approval: carry into Fresh-eyes Round 2 if Round 2 already runs;
-  on clean approval, verify directly (≤3 functions/files) or run one targeted follow-up reviewer as Round 1
-  completion (doesn't consume Round 2).
+  (Deferring a finding). Unchecked code/caller/diff paths in `## Not checked` (excl. env limits: tests,
+  live APIs/devices) block approval: fold into Fresh-eyes Round 2 if Round 2 runs; on clean approval,
+  verify ≤3 directly or run one targeted Round 1 completion reviewer (no Round 2 cost). If paths still
+  remain after Round 2 / completion: verify ≤3 directly (record in T), else stop and report partial.
 - **Code is reviewed by a different model than its author**: written by Sonnet or a non-Claude agent
   → `model: "opus"`, otherwise `model: "sonnet"` (always pass it).
 - **ponytail is mandatory.** The design reviewer applies its ladder to every component;
   `ponytail-review` runs on every diff. Where ponytail and these rules clash, these rules win:
   documents are written in full, gates are never skipped, the worker asks before cutting anything the
   design specifies.
-- **Rounds**: design/code review ≤2 — round 1 is first review; round 2 uses SendMessage on changes for
-  small fixes (<100 diff lines, <3 files, zero unchecked code), else a fresh reviewer on full updated diff
-  (assigned area on split reviews) + Round 1 delta + unchecked paths. Contested/unapproved after round 2 →
-  stop and report both sides.
+- **Rounds**: design/code ≤2 — round 1 is first review; round 2 uses SendMessage on changes for small fixes
+  (<100 diff lines, <3 files, zero unchecked code), else a fresh reviewer on full updated diff (or full
+  updated doc(s) + template R for doc reviews; assigned area if split) + Round 1 delta + unchecked paths.
+  Contested/unapproved after round 2 → stop and report both sides.
 - **A design change after review** → revise the doc. A gate edit, a worker question or an accepted
   `ponytail-review` item that changes an interface: one review round on that change. A review finding
   that the design itself is wrong: the fix follows the revised line and the reviewer that raised it
@@ -159,12 +158,10 @@ section you are in, before your next step.
     `git add -N` on untracked feature files (excluding `docs/design/`) so `git diff HEAD` includes them,
     then run one fresh whole-diff code review (template C on `git diff HEAD`, noting the fix; different
     model per Rules, + risk reviewer if risky; 60 tool-call cap). If Round 1 returns `REQUEST_CHANGES`,
-    repeat the fix cycle once and run Round 2 per Rules: Rounds (for small fixes with zero unchecked code,
-    keep staged state intact and use SendMessage on live fix-only `git diff`; for substantial fixes ≥100
-    diff lines / ≥3 files or unchecked code, run `git reset -q HEAD`, temporarily `git add -N` on
-    untracked feature files excluding `docs/design/`, and launch a fresh reviewer on `git diff HEAD` +
-    Round 1 summary + unchecked paths; `code review ≤2`). On approval or stop, always run `git reset -q
-    HEAD` to clear staged and `intent-to-add` entries. Re-run what failed and what covers
+    repeat the fix cycle once and — keeping that staged + `add -N` state intact through Round 2 so live
+    `git diff` (Resumed SendMessage) and `git diff HEAD` (Fresh-eyes) work simultaneously — run Round 2 per
+    Rules: Rounds (`code review ≤2`). On approval or stop, always run `git reset -q HEAD` to clear staged
+    and `intent-to-add` entries. Re-run what failed and what covers
     the changed files (after any post-review step the fix needs), leaving the feature uncommitted. Still
     failing or not approved after Round 2 → `git reset -q HEAD`, stop, and report both sides.
 - **Preflight**, once before the survey:
@@ -210,10 +207,10 @@ section you are in, before your next step.
    "Apply review: …", stage prior changes (`git -C <worktree> add -A -- . ':!docs/design/'`) so unstaged
    `git diff` isolates the fix; when the fix settles, run `git -C <worktree> add -N` on new `??` fix files
    (excluding `docs/design/`), measure `<100` diff lines / `<3` files and run `ponytail-review` on fix-only
-   `git diff`, then run Round 2 per Rules: Rounds (keep staged state for SendMessage on small fixes; or
-   `git -C <worktree> reset -q HEAD` + temporary `add -N` on untracked unit files excluding `docs/design/`
-   + fresh reviewer on `git diff HEAD` otherwise; always run `git -C <worktree> reset -q HEAD` on approval
-   or stop, and resolve any unchecked code paths in `## Not checked` before approving).
+   `git diff`, then — keeping that staged + `add -N` state intact through Round 2 so live `git diff`
+   (Resumed SendMessage) and `git diff HEAD` (Fresh-eyes) work simultaneously — run Round 2 per Rules:
+   Rounds; always run `git -C <worktree> reset -q HEAD` on approval or stop, and resolve any unchecked code
+   paths in `## Not checked` per Rules before approving.
    Once the code review approves a feature, Claude runs its post-review steps (the user's: wait for
    their "done") and `after <step>` commands, then the full suites (Rules: Tests); a milestone's
    slices leave the full suites to the end of the run.
