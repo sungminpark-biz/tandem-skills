@@ -3,12 +3,13 @@ name: team
 description: >-
   100% Vertex-credit Neon + Hydrogen parallel agent team workflow for Antigravity CLI (agy) in Orca IDE:
   the Neon coordinator plans the product, designs for parallel execution, verifies and decides; Hydrogen
-  `team-survey` explorers survey broad codebases in parallel; read-only `team-reviewer` agents run
-  reviews via `run-agent.sh` (`gemini-4-neon-high` for standard design, code, integrated whole-diff,
-  foundation, milestone and re-check reviews; `gemini-4-neon-xhigh` with a dedicated risk lens for
-  risk, foundation, change and launch security audits);
-  parallel local Orca workers implement (`antigravity · gemini-4-neon-high` by default,
-  `antigravity · gemini-4-neon-xhigh` for Hard/Risk units/slices). Feature: preflight -> survey ->
+  `team-survey` explorers survey broad codebases in parallel and `antigravity · gemini-4-hydrogen-xhigh`
+  local Orca workers implement default units/slices (with `gemini-4-neon-xhigh` for Hard/Risk units/slices
+  and `gemini-4-neon-high` for escalations and post-integration fixes); read-only `team-reviewer` agents run
+  cross-model Neon reviews via `run-agent.sh` (`gemini-4-neon-high` for standard design, code, integrated
+  whole-diff, foundation, milestone and re-check reviews; `gemini-4-neon-xhigh` with a dedicated risk lens
+  for risk, foundation, change and launch security audits; `gemini-4-hydrogen-high` for the docs-only area on
+  split milestones). Feature: preflight -> survey ->
   product plan (when users see the change) -> design doc (partitioned into parallel units when disjoint) ->
   independent review -> user approval -> parallel Orca workers implement -> streaming code review +
   ponytail-review -> conditional whole-diff review + full suites -> report. Founded services build milestones with parallel slice fan-out (`foundation.md`).
@@ -20,7 +21,7 @@ description: >-
   workers write the code, not you, unless the user says to.
 ---
 
-# /team — Neon coordinates, builds and reviews (`xhigh` audits risk); Hydrogen surveys (100% Vertex Credits)
+# /team — Neon designs and reviews (`xhigh` audits risk & Hard/Risk code); Hydrogen surveys and builds default code (100% Vertex Credits)
 
 Write to the user in their language (Korean if they write Korean), including template headings when
 talking to the user; this file, its templates, Orca notices and agent results being in English changes
@@ -32,17 +33,21 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
 
 ## Route
 - A request to re-check or re-review work this skill already reported ("check it thoroughly")
-  → Run Feature step 6 Round 1 with fresh **Neon (`gemini-4-neon-high`)** `team-reviewer` runs via
-  `<RUN_AGENT>`: a feature with template C (+ parallel `gemini-4-neon-xhigh` risk-lens reviewer when
-  risky per Rules), a milestone (full or partial) with `foundation.md` Build's whole-diff reviewers (which
-  promote the risky area/sole reviewer to `gemini-4-neon-xhigh`) and prompt minus its "the full suites are
-  running" line. If Round 1 raises accepted findings, the
-  coordinator runs `git add -A -- . ':!docs/design/'` (staging feature files, not a commit) and makes the
-  fixes itself (no worker round; left uncommitted) so `git diff` shows only them, runs `git add -N` on
-  any new untracked files it created (excluding `docs/design/`), writes updated status/diff/ls-files/refs
-  to `/tmp/team/<slug>/`, runs `ponytail-review` on that diff, immediately runs `git reset -q HEAD`
-  (always unstage before returning or stopping), runs Round 2 on the reviewer(s) that raised them via
-  `<RUN_AGENT> ... <conversation_id>`, and re-runs the tests Rules: Tests names; report T.
+  → Run Feature step 6 Round 1 with fresh `team-reviewer` runs via `<RUN_AGENT>`: a feature on
+  `gemini-4-neon-high` with template C (+ parallel `gemini-4-neon-xhigh` risk-lens reviewer with separate
+  `*-risk-req.md` when risky per Rules), or a milestone (full or partial) with `foundation.md` Build's
+  whole-diff reviewers (`neon-high` code areas, `neon-xhigh` risky area/sole reviewer, `hydrogen-high`
+  docs-only area when split) and prompt minus its "the full suites are running" line. Always resolve any
+  unchecked code paths in `## Not checked` per Rules. If Round 1 raises accepted findings, the coordinator
+  runs `git add -A -- . ':!docs/design/'` (staging feature files, not a commit) and makes the fixes itself
+  (no worker round; left uncommitted) so `git diff` shows only them, runs `git add -N` only on new
+  untracked `??` files it created (excluding `docs/design/`), writes updated status/diff/ls-files/refs to
+  `/tmp/team/<slug>/` (`git diff` = fix-only diff for `ponytail-review` and resumed Round 2; combined diff
+  for Fresh-eyes Round 2 = `git diff HEAD` for a feature, or `git diff <Base>` / `git diff <RunStart>`
+  without `..HEAD` for a full/partial milestone), runs `ponytail-review` on the fix diff, and immediately
+  runs `git reset -q HEAD` (always unstage before returning or stopping). Run Round 2 whenever Rules: When
+  Round 2 runs requires it (accepted fixes, rebutted/deferred Criticals, or Round 1 unchecked code paths),
+  and re-run the tests Rules: Tests names; report T.
 - `/team foundation …`, a new service, or a re-founding → `foundation.md` "Found".
 - `docs/design/foundation/` exists and the request names a milestone or slice → `foundation.md`
   "Milestone run". A request that changes the foundation → `foundation.md` "Change".
@@ -61,19 +66,20 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
 | Role | Executor | Exact Vertex Model | When used |
 | :--- | :--- | :--- | :--- |
 | **Coordinator** | Main `agy` session | **Gemini 4 Neon** (`high` default / `xhigh`) | Product plan, parallel-first design doc, verifying every finding against code, `ponytail-review`, running DoD & full suites, gates, reports |
-| **Codebase Survey** | `<RUN_AGENT>` (`team-survey`) | **`gemini-4-hydrogen-high`** | Parallel per-area local codebase exploration on broad tasks (≥2 areas; `read_file` only). *Coordinator runs `search_web` itself.* |
-| **Code / Design Review** | `<RUN_AGENT>` (`team-reviewer`) | **`gemini-4-neon-high`** | Every design review, Step 6 unit/slice code review (template C), conditional integrated whole-diff review, foundation review, milestone whole-diff review (non-risk areas), and re-check route |
+| **Codebase Survey & Docs Split Review** | `<RUN_AGENT>` (`team-survey` / `team-reviewer`) | **`gemini-4-hydrogen-high`** | Parallel per-area local codebase exploration on broad tasks (≥2 areas; `read_file` only), and the dedicated docs & production-steps area on multi-area split milestone reviews. *Coordinator runs `search_web` itself.* |
+| **Code / Design Review** | `<RUN_AGENT>` (`team-reviewer`) | **`gemini-4-neon-high`** | Cross-model Neon reviewer for every design review, Step 6 unit/slice code review (template C), conditional integrated whole-diff review, foundation review, milestone code areas, and re-check route |
 | **Risk / Launch Review** | `<RUN_AGENT>` (`team-reviewer`) | **`gemini-4-neon-xhigh`** | Dedicated risk-lens reviewer (money, auth/permissions, tenancy, irreversible data/migration loss, concurrency/locks, secrets/external calls) for design, code, foundation, change, risky whole-diff / milestone data-and-server review, and launch security audits |
-| **Default Orca Worker** | `orca orchestration worker-start` | `antigravity` · **`gemini-4-neon-high`** | Default parallel/single local worker implementation, unit/integration test authoring, and review fix rounds |
-| **Hard / Risk Orca Worker** | `orca orchestration worker-start` | `antigravity` · **`gemini-4-neon-xhigh`** | Any unit/slice triggering the **Hard/Risk bar** (below), or replacing a `gemini-4-neon-high` worker that failed/stalled on a fix |
+| **Default Orca Worker** | `orca orchestration worker-start` | `antigravity` · **`gemini-4-hydrogen-xhigh`** | Default parallel/single local worker implementation, unit/integration test authoring, and same-tier review fix rounds (cross-model reviewed by Neon) |
+| **Hard / Risk / Escalated Orca Worker** | `orca orchestration worker-start` | `antigravity` · **`gemini-4-neon-xhigh`** / **`gemini-4-neon-high`** | `gemini-4-neon-xhigh` for any unit/slice triggering the **Hard/Risk bar** (below); `gemini-4-neon-high` when escalating a failed/stalled non-risk `gemini-4-hydrogen-xhigh` worker or running non-risk post-integration/milestone-end fix rounds |
 
-**Hard/Risk bar for `gemini-4-neon-xhigh` worker (evaluated per unit/slice, never forced onto safe sibling units):**
-1. Triggers the **Risk rule**: money/billing, auth/permissions, or — except before launch — migrations
+**Hard/Risk bar & Escalation (evaluated per unit/slice, never forced onto safe sibling units):**
+1. Triggers the **Risk rule** → `gemini-4-neon-xhigh`: money/billing, auth/permissions, or — except before launch — migrations
    that change or drop existing or customer data (plus any extra risk area named by `foundation.md`).
 2. Touches non-trivial concurrency/locks, distributed state machines, idempotency/retry queues, or
-   cryptographic/security boundaries.
-3. Escalation: a `gemini-4-neon-high` worker's code-review fix or test-suite fix fails and a fresh
-   worker round is warranted within the round limits.
+   cryptographic/security boundaries → `gemini-4-neon-xhigh`.
+3. Escalation: a `gemini-4-hydrogen-xhigh` worker's code-review fix or test-suite fix fails or stalls →
+   escalate to **`gemini-4-neon-high`** (or **`gemini-4-neon-xhigh`** if Hard/Risk or if `neon-high` also
+   struggles) within the round limits.
 
 ## Rules
 - **100% Vertex Credit Billing Only (Unconditional Hard Block — Zero Exceptions).** Every model call in
@@ -90,8 +96,9 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
     user asks for a non-Vertex agent or a blocked/Carbon model inside `/team`, refuse to start it and tell
     them `/team` is locked to 100% Vertex AI Neon/Hydrogen models.
 - **Roles.** The coordinator plans the product, designs, reviews and decides; local `antigravity` Orca
-  workers write the code (`gemini-4-neon-high` default, `gemini-4-neon-xhigh` per Hard/Risk bar,
-  or another allowed `gemini-4-neon-*` / `gemini-4-hydrogen-*` tier the user names at the request/gate). No Orca → the user runs the
+  workers write the code (`gemini-4-hydrogen-xhigh` default, `gemini-4-neon-xhigh` per Hard/Risk bar,
+  `gemini-4-neon-high` on escalation or non-risk post-integration fixes, or another allowed
+  `gemini-4-neon-*` / `gemini-4-hydrogen-*` tier the user names at the request/gate). No Orca → the user runs the
   spec in their agent. "You implement it" / "직접 구현해" → the coordinator implements directly; only the
   user's words start that (or a re-check's fixes: Route), and the gate never offers it.
   Every other source change in a run — the build, a review's fixes, a failing test, the next slice, work
@@ -132,10 +139,11 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
   ~/.gemini/config/skills/team/run-agent.sh <model> team-reviewer \
     /tmp/team/<slug>/<name>-r2-req.md /tmp/team/<slug>/<name>-r2.json <conversation_id>
   ```
-  - **Every standard review** — design reviews, Step 6 feature unit and slice code reviews (template C),
-    conditional integrated whole-diff reviews, foundation reviews, milestone whole-diff reviews, and
-    re-checks — uses **`gemini-4-neon-high`** (never downgrade a reviewer below `gemini-4-neon-high` —
-    never Hydrogen or `neon-medium`).
+  - **Every standard code/design review** — design reviews, Step 6 feature unit and slice code reviews
+    (template C), conditional integrated whole-diff reviews, foundation reviews, milestone code-area
+    whole-diff reviews, and re-checks — uses **`gemini-4-neon-high`** (never downgrade a code/design reviewer
+    below `gemini-4-neon-high`; only the dedicated docs & production-steps area on a multi-area split
+    milestone review uses `gemini-4-hydrogen-high`).
   - A **risk reviewer** — a second parallel `<RUN_AGENT>` call on **`gemini-4-neon-xhigh`** scoped
     explicitly to a **dedicated risk lens** (money/double-processing/accounting invariants,
     auth/permissions/tenancy bypass, irreversible data loss or migration rollback,
@@ -147,8 +155,8 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
     separate `/tmp/team/<slug>/<name>-risk-req.md` with routine non-risk template sections **pre-removed**
     (so it aligns cleanly with `team-reviewer`'s "in full" rule and never duplicates `gemini-4-neon-high`):
     for design/foundation/change (R), include only risk-lens criteria plus `## Critical (evidence
-    required)`, `## Missing`, `## Ambiguous (questions)`, `## Verdict: needs revision | ready` (omit
-    `## Cut (ponytail)` and non-risk sizing/scope checks); for code/whole-diff (C), include only
+    required)`, `## Missing`, `## Ambiguous (questions)`, `## Not checked`, `## Verdict: needs revision |
+    ready` (omit `## Cut (ponytail)` and non-risk sizing/scope checks); for code/whole-diff (C), include only
     `## Verdict: APPROVE | REQUEST_CHANGES`, risk-lens `## Break it` + risk-path `## Test check`,
     `## Required changes (file:line + 1-line code quote from diff + concrete failure)`, `## Suggestions`,
     `## Not checked` (omit routine `## Spec check`, UI/CSS, and non-risk `## Test check`). When
@@ -163,21 +171,39 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
     `<name>-req.md` under 200KB by referencing paths, never pasting diffs inline).
   - Every review prompt file is self-contained (paths, measured facts, the template) and ends with:
     "Review only: no edits, no DB/MCP writes, no deploys, no tests (the coordinator runs them). Stop
-    after 30 tool calls (60 for a milestone design review, the milestone review, a foundation review, or a
-    launch risk review) and list what you didn't check."
+    after 45 tool calls (60 for a milestone design review, an integrated/milestone whole-diff review, a
+    foundation review, or a launch risk review) and list what you didn't check."
   - Wait for every reviewer you started, then check each finding against the code yourself (Neon
-    coordinator judgment); accept, rebut with evidence, or defer (Deferring a finding).
-  - **When Round 2 runs**: run Round 2 (`<name>-r2-req.md` + `<conversation_id>` from `<name>-r1.json`) for
-    every reviewer whose Round 1 verdict was `needs revision` / `REQUEST_CHANGES`, or whose Critical /
-    required item you rebutted or deferred:
-    `Accepted: … → changed: … / Rebutted: … — evidence: … / Deferred: … — why: … / Updated files: <paths>. Re-check only what changed and answer in the same format.`
-    If resuming `<conversation_id>` fails, run a fresh `<RUN_AGENT>` at the same model with the Round 1
-    summary included.
+    coordinator judgment); accept, rebut with evidence, or defer (Deferring a finding). **Unchecked code
+    blocks full approval**: if `## Not checked` lists any real repo code, caller, or diff section
+    (excluding environment limits such as running tests, live external APIs, or real hardware devices),
+    never treat that review as a full approval — even if `## Verdict:` is `APPROVE`/`ready`:
+    - If Round 1 **already requires Round 2** (`needs revision` / `REQUEST_CHANGES`, or a rebutted/deferred
+      Critical/required item), carry those unchecked code paths into **Fresh-eyes Round 2** below.
+    - If Round 1 returned `APPROVE`/`ready` with no open contested items: verify those exact paths directly
+      yourself (if small, ≤3 functions/files), or launch **one targeted follow-up `team-reviewer`** (same
+      model, scoped strictly to those unchecked paths + diff) as **Round 1 completion** (does not consume
+      Round 2; if it raises `REQUEST_CHANGES`/`needs revision`, fix and run Round 2 within `≤2` rounds).
+  - **When Round 2 runs (Resumed vs Fresh-eyes)**: run Round 2 for every reviewer whose Round 1 verdict was
+    `needs revision` / `REQUEST_CHANGES` or whose Critical / required item you rebutted or deferred:
+    - **Resumed Round 2** (small surgical fixes: `<100` diff lines AND `<3` files changed in the fix AND zero
+      unchecked code paths in Round 1's `## Not checked`): run `<RUN_AGENT> ... <conversation_id>` with
+      `Accepted: … → changed: … / Rebutted: … — evidence: … / Deferred: … — why: … / Updated files: <paths>. Re-check only what changed and answer in the same format.`
+      If resuming `<conversation_id>` fails, fall back to Fresh-eyes Round 2 at the same model.
+    - **Fresh-eyes Round 2** (substantial fixes: `≥100` diff lines OR `≥3` files changed in the fix, OR any
+      unchecked code paths in Round 1's `## Not checked`): launch a **brand-new** `<RUN_AGENT>` run at the
+      same model (**no** `<conversation_id>`), passing the **full updated combined diff** (`git diff HEAD`
+      for features/units/slices; `git diff <Base>` or `git diff <RunStart>` without `..HEAD` for uncommitted
+      milestone-end fixes or milestone re-checks), updated file list/refs, the compact Round 1 delta
+      (`Accepted / Rebutted / Deferred`), and Round 1's unchecked code paths as priority targets —
+      instructing it to audit the whole updated diff afresh (within its assigned area on a split review) so
+      Round 1 fixes and previously hidden or unchecked paths get clean-context eyes.
 - **ponytail is mandatory.** The design reviewer applies its ladder to every component; `ponytail-review`
   runs on every diff. Where ponytail and these rules clash, these rules win: documents are written in full,
   gates are never skipped, the worker asks before cutting anything the design specifies.
-- **Rounds**: design review ≤2 and code review ≤2 — round 1 is the first review, round 2 re-checks only
-  what changed. Still contested or not approved after round 2 → stop and report both sides.
+- **Rounds**: design review ≤2 and code review ≤2 — round 1 is the first review; round 2 is either resumed
+  (small fix, zero unchecked code) or fresh-eyes on the full updated diff (substantial fix or unchecked
+  code). Still contested or not approved after round 2 → stop and report both sides.
 - **A design change after review** → revise the doc. A gate edit, a worker question or an accepted
   `ponytail-review` item that changes an interface: one review round on that change. A review finding
   that the design itself is wrong: the fix follows the revised line and the reviewer that raised it
@@ -207,7 +233,8 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
     - **Streaming review & integration**: never block a finished unit/slice's code review on a slower
       sibling worker — review, run narrow DoD, and integrate each unit/slice as soon as its `worker_done`
       arrives.
-  - **Large diffs** (>30 files) get one `team-reviewer` per area in parallel (`WaitMsBeforeAsync: 500`).
+  - **Large diffs** (>30 files or >1,500 diff lines) get one `team-reviewer` per area in parallel (up to 3,
+    `WaitMsBeforeAsync: 500`).
 - **Tests: narrow per change, full once** (how often and how widely tests run is how the team works).
   - A definition of done names the tests covering the change — lint, types, and the unit, integration and
     e2e tests it touches (leave full production builds such as `next build` to the full suites unless the
@@ -229,24 +256,26 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
       fresh whole-diff Round 1 returns `REQUEST_CHANGES`): before running the fix worker in `current`,
       stage only feature files (`git add -A -- . ':!docs/design/'` so `docs/design/` stays untracked and
       unstaged `git diff` isolates the fix). Reopen the single-unit worker via `orca orchestration send`
-      (or release and launch `gemini-4-neon-xhigh` if `gemini-4-neon-high` struggled); for multi-unit
-      (child worktrees removed), launch one worker in `--worktree current` (`gemini-4-neon-high`, or
-      `gemini-4-neon-xhigh` if Hard/Risk or cross-unit invariant). When the fix settles, run `git add -N`
-      only on newly created untracked (`??`) fix files (excluding `docs/design/`, never deleted paths),
-      write updated status/diff/ls-files/refs to `/tmp/team/<slug>/` (`git diff` = fix-only diff for
-      `ponytail-review` and Round 2 `<conversation_id>`; `git diff HEAD` = combined diff for a single-unit
-      fresh whole-diff Round 1), run `ponytail-review` on the fix diff, then immediately run
-      `git reset -q HEAD` (always unstage before returning or stopping).
+      (or release and escalate `gemini-4-hydrogen-xhigh` → `gemini-4-neon-high`, or `gemini-4-neon-xhigh`
+      if Hard/Risk or `neon-high` struggled); for multi-unit (child worktrees removed), launch one worker in
+      `--worktree current` (`gemini-4-neon-high`, or `gemini-4-neon-xhigh` if Hard/Risk or cross-unit
+      invariant). When the fix settles, run `git add -N` only on newly created untracked (`??`) fix files
+      (excluding `docs/design/`, never deleted paths), write updated status/diff/ls-files/refs to
+      `/tmp/team/<slug>/` (`git diff` = fix-only diff for `ponytail-review` and resumed Round 2;
+      `git diff HEAD` = combined diff for single-unit fresh whole-diff Round 1 and any Fresh-eyes Round 2),
+      run `ponytail-review` on the fix diff, then immediately run `git reset -q HEAD` (always unstage before
+      returning or stopping).
       - Single-unit feature: run one fresh integrated whole-diff review (`gemini-4-neon-high` with template
         C on `git diff HEAD` noting the fix, + parallel `gemini-4-neon-xhigh` risk reviewer with separate
-        `final-risk-req.md` per Rules: Parallel risk-lens format if risky); if Round 1 returns
-        `REQUEST_CHANGES`, repeat the fix cycle above once + Round 2 via `<conversation_id>` on the new
-        fix diff (`code review ≤2`).
-      - Multi-unit feature: if the fix ran after the integrated whole-diff review started, re-check via
-        Round 2 `<conversation_id>` on the whole-diff reviewer(s) using the fix diff; if an `after <step>`
-        command failed *before* the whole-diff review started, apply the fix and unstage first, re-run the
-        failed `after <step>` (and affected tests) to confirm it passes, then start the fresh integrated
-        whole-diff review and full suites in parallel (Step 6 below).
+        `final-risk-req.md` per Rules: Parallel risk-lens format if risky; 60 tool-call cap); if Round 1
+        returns `REQUEST_CHANGES`, repeat the fix cycle above once + Round 2 per Rules: When Round 2 runs
+        (`code review ≤2`).
+      - Multi-unit feature: if the fix ran after the integrated whole-diff review started, run Round 2 on the
+        whole-diff reviewer(s) per Rules: When Round 2 runs (resumed `<conversation_id>` on fix-only diff for
+        small fixes with zero unchecked code; Fresh-eyes Round 2 on combined `git diff HEAD` otherwise); if an
+        `after <step>` command failed *before* the whole-diff review started, apply the fix and unstage first,
+        re-run the failed `after <step>` (and affected tests) to confirm it passes, then start the fresh
+        integrated whole-diff review and full suites in parallel (Step 6 below).
       Then re-run what failed and what covers the changed files. Still failing or not approved after Round
       2 → `git reset -q HEAD` (if staged), stop, and report both sides.
 - **Preflight**, once before the survey:
@@ -278,7 +307,7 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
    - **Check parallel split**: if ≥2 non-trivial areas own **disjoint files** (modified and newly created
      paths alike, none touching `docs/design/`) and compile/test independently against `HEAD`, partition
      Scope into **Parallel Units `U1..Uk`** (≤4 concurrent child worktrees), assigning each unit its exact
-     files, narrow DoD, and worker tier (`gemini-4-neon-high` default, `gemini-4-neon-xhigh` if
+     files, narrow DoD, and worker tier (`gemini-4-hydrogen-xhigh` default, `gemini-4-neon-xhigh` if
      that unit hits the Hard/Risk bar). Otherwise keep **1 unit** in `current`.
 3. **Design review** (template R): write `/tmp/team/<slug>/ls-files.txt` (`git ls-files --cached --others
    --exclude-standard | sed "s|^|$PWD/|"`), `ast-grep` (or `grep -rn` fallback) of the names the design changes, and
@@ -286,8 +315,8 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
    `/tmp/team/<slug>/design-risk-req.md` per Rules: Parallel risk-lens format when applicable — then run
    `<RUN_AGENT> gemini-4-neon-high team-reviewer` (+ parallel `gemini-4-neon-xhigh team-reviewer` with
    `WaitMsBeforeAsync: 500` if applicable) in one turn. For parallel units, the design review also verifies
-   zero file overlap and independent compilability against `HEAD`. Run Round 2 via `<conversation_id>` if
-   Round 1 returned `needs revision` or if any Critical was rebutted or deferred.
+   zero file overlap and independent compilability against `HEAD`. Resolve any unchecked code paths in
+   `## Not checked` and run Round 2 per Rules: When Round 2 runs.
 4. **Gate** (template G): show it (naming each unit's exact `antigravity · <model>` and parallel layout),
    end your turn, wait.
 5. **Build**:
@@ -304,7 +333,7 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
        --worktree new-child --name <slug>-<unit-id> \
        --base-branch <current-branch> --setup run \
        --agent antigravity \
-       --model <gemini-4-neon-high | gemini-4-neon-xhigh> \
+       --model <gemini-4-hydrogen-xhigh | gemini-4-neon-xhigh> \
        --timeout-ms 120000 --json
      ```
      Then **end your turn immediately**. The coordinator doesn't edit source meanwhile. A worker `question`
@@ -323,8 +352,7 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
         `git -C <worktree> ls-files --cached --others --exclude-standard | sed "s|^|<worktree>/|" >
         /tmp/team/<slug>/<unit>-ls-files.txt`, and `ast-grep` (or `grep -rn` fallback) of the names the
         design or diff changes to `/tmp/team/<slug>/<unit>-refs.txt`, then immediately run
-        `git -C <worktree> reset -q HEAD` so no `intent-to-add` entry lingers in the index (before Round 2,
-        repeat `add -N` on untracked unit files → overwrite status/diff/ls-files/refs → `reset -q HEAD`).
+        `git -C <worktree> reset -q HEAD` so no `intent-to-add` entry lingers in the index.
    - Together in a **single parallel turn**:
      - `<RUN_AGENT> gemini-4-neon-high team-reviewer` with template C (`WaitMsBeforeAsync: 500`, point
        to the design's sections rather than restating rules);
@@ -334,10 +362,17 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
      - inspect `<unit>-diff.patch`, apply `ponytail-review`, and re-run that unit's narrow DoD (minus
        `after <step>` commands).
    - Judge each finding and `ponytail-review` item against the code yourself (never cut validation,
-     data-loss handling, or security; a failed pass is reported, never read as "lean already"). Accepted
-     fixes go back to that unit's worker via `orca orchestration send` as "Apply review: …" (or if a
-     `gemini-4-neon-high` worker failed Round 1's fix, release it and launch a `gemini-4-neon-xhigh`
-     worker in that worktree); Round 2 re-runs `<RUN_AGENT>` with `<conversation_id>` on the updated diff.
+     data-loss handling, or security; a failed pass is reported, never read as "lean already"). Before
+     sending accepted fixes back to that unit's worker via `orca orchestration send` as "Apply review: …"
+     (or escalating a failed `gemini-4-hydrogen-xhigh` worker to `gemini-4-neon-high`, or
+     `gemini-4-neon-xhigh` if Hard/Risk or `neon-high` struggled), stage prior unit work
+     (`git -C <worktree> add -A -- . ':!docs/design/'`) so unstaged `git diff` isolates the fix. When the
+     fix settles, run `git -C <worktree> add -N` only on newly created `??` fix files (excluding
+     `docs/design/`), write both fix-only `git diff` (`<unit>-fix.patch` — used to measure `<100` lines /
+     `<3` files, run `ponytail-review`, and feed Resumed Round 2) and combined `git diff HEAD`
+     (`<unit>-diff.patch` — for Fresh-eyes Round 2) plus updated status/ls-files/refs to
+     `/tmp/team/<slug>/`, then immediately run `git -C <worktree> reset -q HEAD`; run Round 2 and resolve
+     any unchecked code paths in `## Not checked` per Rules before approving.
    - **Atomic uncommitted integration of an approved parallel unit into `current`:**
      1. Inside `<child>`, commit **only** that unit's assigned files (`git -C <child> add -- <unit-files> &&
         git -C <child> commit -m "tmp(<unit-id>)"`) and export a binary-safe patch against `<child>`'s base
@@ -359,11 +394,12 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
        write `git diff HEAD` (`final-diff.patch`), `final-ls-files.txt`, and `final-refs.txt` to
        `/tmp/team/<slug>/`, then immediately run `git reset -q HEAD`; **in one parallel turn** start the
        **full suites** AND a fresh **integrated whole-diff review** (`<RUN_AGENT> gemini-4-neon-high
-       team-reviewer`, one per area if >30 files, with template C; if any unit triggered the Risk rule, add
-       a parallel `gemini-4-neon-xhigh` risk reviewer using a separate `final-risk-req.md` per Rules:
-       Parallel risk-lens format) plus: *"Prior unit reviews and passing tests are not
-       evidence: check the combined diff afresh, especially cross-unit conflicts and regressions."* If the
-       whole-diff review or full suites require fixes, run the combined fix round (Rules: Tests).
+       team-reviewer`, one per area if >30 files or >1,500 diff lines — up to 3, 60 tool-call cap each — with
+       template C; if any unit triggered the Risk rule, add a parallel `gemini-4-neon-xhigh` risk reviewer
+       using a separate `final-risk-req.md` per Rules: Parallel risk-lens format) plus: *"Prior unit reviews
+       and passing tests are not evidence: check the combined diff afresh, especially cross-unit conflicts
+       and regressions."* Resolve any unchecked code paths in `## Not checked` per Rules; if the whole-diff
+       review or full suites require fixes, run the combined fix round (Rules: Tests).
 7. **Report** (template T).
 
 ## Orca worker
@@ -384,9 +420,10 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
     --task-title "<concise title>" \
     --worktree <current | new-child> \
     --agent antigravity \
-    --model <gemini-4-neon-high | gemini-4-neon-xhigh> \
+    --model <gemini-4-hydrogen-xhigh | gemini-4-neon-xhigh> \
     --timeout-ms 120000 --json
-  # Allowed Vertex-only user overrides: --model gemini-4-neon-medium, --model gemini-4-hydrogen-xhigh, --model gemini-4-hydrogen-high, --model gemini-4-hydrogen-medium
+  # Escalation / post-integration fixes: --model gemini-4-neon-high
+  # Other allowed Vertex-only user overrides: --model gemini-4-neon-medium, --model gemini-4-hydrogen-high, --model gemini-4-hydrogen-medium
   ```
   - Check the start receipt (`failedStage` / `residualResources` on non-zero exit → do **not** blind
     relaunch; load `orca skills get orchestration --reference references/recovery-and-cleanup.md`).
@@ -408,7 +445,8 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
       or end your turn until its closing message arrives.
     - `escalation` with `stopReason` → worker stopped without `worker_done`: steer it with `send`, or if
       `exited`/`lost`, start one replacement worker in that worktree (same `--agent`/`--model`, or
-      escalate `gemini-4-neon-high` → `gemini-4-neon-xhigh` if it hit reasoning friction) with
+      escalate `gemini-4-hydrogen-xhigh` → `gemini-4-neon-high`, or `gemini-4-neon-xhigh` if Hard/Risk or
+      `neon-high` hit reasoning friction) with
       the spec plus: "A previous worker left partial work here (`git status`, `git diff`): keep what fits
       the design, finish the rest." Max one restart per unit/slice; failed again → stop and report.
     - `worker_done` → settles that Task (never treat a reported failure outcome as completed); start its
@@ -423,9 +461,9 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
     ```
     `send` delivers to an active worker after its turn or automatically reopens a finished/closed local
     worker as a follow-up Task preserving its conversation context, and reports back with `worker_done`.
-  - **Model tier change** (switching between `gemini-4-neon-high` and `gemini-4-neon-xhigh` across
-    dependent slices in the milestone worktree, or escalating a struggling `gemini-4-neon-high` worker to
-    `gemini-4-neon-xhigh`): once the prior dispatch has settled, release it first
+  - **Model tier change** (switching between `gemini-4-hydrogen-xhigh`, `gemini-4-neon-high`, and
+    `gemini-4-neon-xhigh` across dependent slices in the milestone worktree, or escalating a struggling
+    worker): once the prior dispatch has settled, release it first
     (`orca orchestration worker-release --dispatch <old_dispatch_id> --json`), then run a fresh
     `worker-start` in that worktree with the new `--model`.
 - **Finish & Safety:**
@@ -442,7 +480,7 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
 Goal (one paragraph) · Product plan: flows, policies and edge cases as decided, and the assumptions
 (none when users don't see the change) · Foundation refs (if any) · Execution & Worker tiers: single unit
 in `current` or parallel units `U1..Uk` in child worktrees (why), with each unit's exact `antigravity ·
-gemini-4-neon-high` (default) or `antigravity · gemini-4-neon-xhigh` (Hard/Risk reason) · Scope:
+gemini-4-hydrogen-xhigh` (default) or `antigravity · gemini-4-neon-xhigh` (Hard/Risk reason) · Scope:
 files to create/modify (per unit when parallel — zero overlap) · Interfaces, schemas, signatures ·
 Implementation order · Definition of done: narrow commands per unit + feature change (Rules: Tests;
 `after <step>` for one that needs a post-review step) · Full suites (a milestone lists them once, at its
@@ -465,7 +503,7 @@ does this (cite source and date); hand-rolled what the platform already provides
 limits); ponytail ladder on every component (needed at all? reuse? stdlib? native? one line?); contradicts
 the foundation; a flow or edge case the product plan or the design misses, or a rule that fails on a real
 case (input → result); a production step missing.
-## Critical (evidence required)  ## Missing  ## Ambiguous (questions)  ## Cut (ponytail)
+## Critical (evidence required)  ## Missing  ## Ambiguous (questions)  ## Cut (ponytail)  ## Not checked
 ## Verdict: needs revision | ready
 ```
 **C — code review format** (`<RUN_AGENT> gemini-4-neon-high team-reviewer` + parallel `gemini-4-neon-xhigh` risk-lens reviewer when risky, per Rules: Parallel risk-lens format)
@@ -481,13 +519,13 @@ the line itself fails in a real case (input → wrong result: the design can be 
 ## Test check — each test added for new behaviour: would it fail with the change reverted (judge from
 the diff)? fed real input (or its real shape), not output of the code under test? asserts real behaviour
 (not unverified mocks or unreachable branches)? A no is a required change.
-## Required changes (file:line + 1-line code quote from diff + concrete failure)   ## Suggestions
+## Required changes (file:line + 1-line code quote from diff + concrete failure)   ## Suggestions   ## Not checked
 ```
 **G — approval gate**
 ```
 ## Design ready — approval requested
 Document · one-line summary · product plan: its assumptions, or none (why) · execution & implementers
-(single unit vs parallel units `U1..Uk`; per unit exact `antigravity · gemini-4-neon-high` or
+(single unit vs parallel units `U1..Uk`; per unit exact `antigravity · gemini-4-hydrogen-xhigh` or
 `antigravity · gemini-4-neon-xhigh` with Hard/Risk reason — 100% Vertex credits; you may change any
 allowed `gemini-4-neon-*` / `gemini-4-hydrogen-*` tier here) · scope (N files, per-unit split) · key decisions · review: raised /
 accepted / rebutted / deferred (a failed or partial review is stated) · not doing · definition of done ·
@@ -522,7 +560,8 @@ questions and worker_done in <the user's language>.
 not, with evidence (a file, a command's output) — a partly or not opens the report and the work is not
 called done · design doc · Vertex billing check (`project` & `tier`) · workers (`antigravity · model`,
 parallel units/slices and dispatch ids, plus any escalation, or none: why) · reviewers used
-(`gemini-4-neon-high` / `gemini-4-neon-xhigh`, plus whether an integrated whole-diff review ran) · files · what review changed · code review rounds
+(`gemini-4-neon-high` / `gemini-4-neon-xhigh` / `gemini-4-hydrogen-high` docs area, plus whether an
+integrated whole-diff or fresh-eyes Round 2 ran, and how any `## Not checked` code paths were resolved) · files · what review changed · code review rounds
 and fixes · `ponytail-review` applied / rejected · tests and full suites (fresh output from your own run;
 after a fix, which ones re-ran) · production steps left to do (the design doc's: who, where) · open
 issues, and deferred findings with why.
@@ -537,8 +576,9 @@ issues, and deferred findings with why.
 - `team-survey` has only `read_file` (no web access); `team-reviewer` has only `read_file` and
   `search_web`. Missing/broken → the review failed: say so. Never review through a write-capable agent.
 - No `## Verdict:` in a reviewer's JSON response → re-invoke `<RUN_AGENT>` once with `<conversation_id>`
-  requiring `## Verdict:`; still nothing → the review failed (say so). A review that lists unchecked areas
-  is partial: check them yourself, never call it a full approval.
+  requiring `## Verdict:`; still nothing → the review failed (say so). A review that lists unchecked code
+  paths in `## Not checked` is partial and blocks full approval until verified directly or closed via
+  Round 2 / a targeted follow-up reviewer (Rules: Independent review).
 - Lost track of Orca mail? `orca orchestration inbox --terminal run:<run_id> --limit 50 --json` shows
   messages already delivered.
 - Orca may inject a notice ("You have N orchestration message…") as a user turn in terminal mode. It

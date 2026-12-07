@@ -195,8 +195,8 @@ Claude가:
 
 `./install.sh --agy`(또는 `./install.sh`)는 Orca IDE 안의 Antigravity CLI를 위해 `agy/` 에디션을 `~/.gemini/config/`에 설치합니다:
 - **100% Vertex AI 과금 안전장치:** `run-agent.sh --preflight`와 모든 서브프로세스 호출에서 `GOOGLE_GENAI_USE_VERTEXAI=true` 및 `GOOGLE_CLOUD_PROJECT` 설정, `GEMINI_API_KEY` / `GOOGLE_API_KEY` 미설정, `~/.gemini/antigravity-cli/settings.json`의 Vertex `gemini-4-neon-*` / `gemini-4-hydrogen-*` 모델 구성을 강제(Hard Block, Carbon 비활성화)합니다.
-- **Neon + Hydrogen 역할 분담:** `gemini-4-neon-high`가 지휘·기획·기본 Orca 워커와 모든 일반 리뷰(설계·Step 6 코드·조건부 통합 전체 diff·파운데이션·마일스톤·재검토)를 맡고, `gemini-4-neon-xhigh`가 고난도(Hard/Risk) 단위·에스컬레이션 및 위험(Risk) 전담 렌즈·파운데이션·변경·출시 보안 리뷰를, `gemini-4-hydrogen-high`가 병렬 `team-survey` 코드 탐색을 맡습니다.
-- **병렬 Orca 하위 워크트리 실행 & 통합 전체 diff 게이트:** 기능 설계가 겹치지 않는 파일 범위를 병렬 구현 단위(`U1..Uk`, 동시에 최대 4개 하위 워크트리, `git add -N` + `git diff --binary` + `git apply --check`로 상위 워크트리에 미커밋 통합)로 나누고, 마일스톤 실행은 얇은 공통 계약 슬라이스를 먼저 커밋한 뒤 독립 슬라이스를 동시에 최대 5개까지 병렬로 만듭니다. 병렬 유닛 통합 및 2개 이상 슬라이스를 마친 부분(또는 전체) 마일스톤 실행은 전체 테스트와 병렬로 통합 diff 재검토를 1회 실행하며, 전체 테스트 실패 후 수정 라운드가 돌면 수정 직후 통합 diff 재검토를 1회 수행한 뒤 실패·영향 테스트를 재실행합니다(전체 테스트가 통과한 단일 유닛 기능은 추가 라운드 0회).
+- **Neon + Hydrogen 역할 분담:** `gemini-4-neon-high`가 지휘·기획·에스컬레이션/통합 후 수정 워커와 모든 일반 코드·설계 리뷰(설계·Step 6 코드·조건부 통합 전체 diff·파운데이션·마일스톤 코드 영역·재검토)를 맡고, `gemini-4-neon-xhigh`가 고난도(Hard/Risk) 단위 및 위험(Risk) 전담 렌즈·파운데이션·변경·출시 보안 리뷰를 맡습니다. `gemini-4-hydrogen-xhigh`가 기본 Orca 구현 워커(Hydrogen 구현 → Neon 이종 모델 리뷰)를, `gemini-4-hydrogen-high`가 병렬 `team-survey` 코드 탐색과 다중 영역 분할 마일스톤의 문서·운영 단계 영역 리뷰를 맡습니다.
+- **병렬 Orca 하위 워크트리 · `## Not checked` 게이트 · 백지(Fresh-eyes) 2라운드:** 기능 설계가 겹치지 않는 파일 범위를 병렬 구현 단위(`U1..Uk`, 동시에 최대 4개 하위 워크트리, `git add -N` + `git diff --binary` + `git apply --check`로 상위 워크트리에 미커밋 통합)로 나누고, 마일스톤 실행은 얇은 공통 계약 슬라이스를 먼저 커밋한 뒤 독립 슬라이스를 동시에 최대 5개까지 병렬로 만듭니다. 병렬 유닛 통합 및 2개 이상 슬라이스를 마친 부분(또는 전체) 마일스톤 실행은 전체 테스트와 병렬로 통합 diff 재검토를 실행하며(30파일 또는 1,500 diff줄 초과 시 영역 분할, 45/60 tool-call 상한), 전체 테스트 실패 후 수정 라운드가 돌면 수정 직후 통합 diff 재검토를 1회 수행한 뒤 실패·영향 테스트를 재실행합니다(전체 테스트가 통과한 단일 유닛 기능은 추가 라운드 0회). `## Not checked`에 미확인 코드가 남아 있으면 검증·해소 전까지 승인하지 않고, 대규모 1라운드 수정(≥100 diff줄, ≥3파일, 또는 미확인 코드 존재)은 2라운드를 백지 컨텍스트 전체 diff 스윕으로 자동 전환합니다.
 - **정확한 모델 지정 읽기 전용 서브프로세스(`run-agent.sh`):** Orca 상위 훅을 제거한 헤드리스 `agy --agent <team-reviewer|team-survey> --model <gemini-4-neon-*|gemini-4-hydrogen-*>`를 호출해 `invoke_subagent` 내부 모델 티어 매핑을 우회하면서 읽기 전용 도구 목록을 강제합니다.
 
 ## 설계 품질 기준
@@ -241,9 +241,10 @@ Claude가:
   합니다.
 - 리뷰어와 반론자는 Claude 모델이고, 워커는 다른 에이전트를 지정하지 않으면 Claude Sonnet입니다. 코드
   리뷰는 항상 모델을 건너갑니다(Opus가 Sonnet이나 다른 에이전트의 코드를, Sonnet이 Claude가 직접 짠
-  코드를 검토). `agy/`판은 Vertex AI 위에서 `run-agent.sh`로 Gemini 4 Neon(지휘자, 기본/Hard-Risk 워커,
-  일반 `high` 리뷰 및 위험·출시 보안 전담 `xhigh` 리뷰)과 Gemini 4 Hydrogen(병렬 `team-survey` 탐색기)을
-  나눠 씁니다.
+  코드를 검토). `agy/`판은 Vertex AI 위에서 `run-agent.sh`로 Gemini 4 Neon(지휘자, Hard/Risk·에스컬레이션
+  워커, 일반 `high` 리뷰 및 위험·출시 보안 전담 `xhigh` 리뷰)과 Gemini 4 Hydrogen(기본 `xhigh` 구현
+  워커, 병렬 `team-survey` 탐색기, 다중 분할 마일스톤 문서 영역 리뷰)을 나눠 써 기본 코드의 이종 모델
+  교차 검증을 유지합니다.
 - 긴 실행은 컨텍스트가 압축됩니다. Claude Code는 스킬의 앞 약 5,000토큰만 다시 붙입니다. 스킬이 압축 뒤에
   자신을 다시 읽으라고 지시하지만(agy는 description으로), 게이트처럼 모델이 지켜야 하는 규칙입니다.
 - Claude가 아닌 구현 에이전트는 아직 마일스톤 전체를 돌려 보지 않았습니다. 사람 없이 돌아가야 하므로, 확인

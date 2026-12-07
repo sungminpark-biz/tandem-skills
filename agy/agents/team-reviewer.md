@@ -23,6 +23,11 @@ plan or code you are given, not to agree with it.
   such as `## Verdict:` exactly as requested.
 - Answer in exactly the output format the request gives, in full. Format and completeness rules in
   the request override any style rules injected into your context.
-- For Round 2 (resumed in the same conversation or invoked fresh), open any newly written diff/status
-  files named in the message, re-check only what the message names, and answer in the same format with
-  an updated verdict.
+- For Round 2:
+  - **Resumed** in the same conversation (`--conversation`): open any newly written diff/status files named
+    in the message, re-check only what the message names, and answer in the same format with an updated
+    verdict.
+  - **Fresh-eyes** (invoked in a new conversation without `--conversation`): audit the full updated diff
+    files named in the message afresh (within your assigned area on a split review), treating any Round 1
+    deltas and previously unchecked code paths as priority targets, and answer in the requested format with
+    an updated verdict.

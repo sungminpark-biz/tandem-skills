@@ -47,7 +47,7 @@ docs/design/foundation/
 4. **Milestone map** → `slices.md`, from the candidate milestones approved with the charter: Claude
    orders them (below) and names at the foundation gate any it merged, split, dropped or added. A milestone
    is one user-visible capability made of 2–4 slices; a slice is what one reviewer can review in one
-   pass (roughly ≤30 files, ≤1 hour of worker time).
+   pass (roughly ≤30 files and ≤1,500 diff lines, ≤1 hour of worker time).
    M1 is a walking skeleton: the thinnest end-to-end path touching every decision once, outside
    production. Then order by risk (least-proven decision first), then value. Per slice: goal /
    decisions / scope (modules) / definition of done (SKILL Rules: Tests) / depends on / risk (money,
@@ -144,23 +144,30 @@ the request ("you implement it") still wins.
      completed **≥2 slices** in this run (**partial-run whole-diff review** on `git diff <RunStart>..HEAD`,
      using the prompt below minus `Production steps` and `Stale docs`, which stay for the full milestone
      review); a 1-slice partial run skips it unless a full-suite fix runs — launches `team-reviewer`s on
-     that diff, one per area — one for ≤30 files, else up to 3 (e.g. data and server code; screens and
-     tests; docs and production steps) — with the prompt below. No separate risk reviewer: the data and
-     server reviewer also reads the risky slices for that risk. Models: SKILL Rules (the docs area reviews
-     Claude's writing: `sonnet`). Check each reviewer's findings against the code as it returns. Once the
-     suites have finished too, one fix round takes the accepted findings, those marked `→ milestone fix`
-     (full milestone only) and suite failures that need a fix (SKILL Rules: Tests): a worker in the
-     milestone worktree, told which files the fixes may touch (the doc's Scope doesn't limit it); run
-     `git add -N` only on newly created `??` fix files (excluding `docs/design/`); the whole-diff
-     reviewers whose findings it fixes re-check the fix-only `git diff` (SendMessage, round 2) — the rest
-     of it (`→ milestone fix` items, suite fixes) goes to the whole-diff reviewer of its area, or, in a
-     1-slice partial run where a full-suite fix ran, to a fresh whole-diff template C reviewer on
-     `git diff <RunStart>` (without `..HEAD`, so the uncommitted fix is included; + risk reviewer if
-     risky; if Round 1 returns `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A -- .
-     ':!docs/design/'`, run one follow-up fix, `git add -N` on new `??` files, run `ponytail-review` +
-     Round 2 via SendMessage on the fix-only `git diff`, `code review ≤2`) — and `ponytail-review` runs on
-     the fix-only `git diff`; then one local commit (excluding untracked `docs/design/`), which deletes
-     the `→ milestone fix` items it fixed from `Deferred`, and the re-runs SKILL Rules: Tests names (on
+     that diff, one per area — one for ≤30 files and ≤1,500 diff lines, else up to 3 (e.g. data and
+     server code; screens and tests; docs and production steps) — with the prompt below. No separate risk
+     reviewer: the data and server reviewer also reads the risky slices for that risk. Models: SKILL Rules
+     (the docs area reviews Claude's writing: `sonnet`). Check each reviewer's findings against the code as
+     it returns and resolve any unchecked code paths in `## Not checked` per SKILL Rules before approving.
+     Once the suites have finished too, one fix round takes the accepted findings, those marked
+     `→ milestone fix` (full milestone only) and suite failures that need a fix (SKILL Rules: Tests): a
+     worker in the milestone worktree, told which files the fixes may touch (the doc's Scope doesn't limit
+     it); run `git add -N` only on newly created `??` fix files (excluding `docs/design/`); run Round 2 on
+     the whole-diff reviewers whose findings it fixes per SKILL Rules: Rounds (SendMessage on fix-only
+     `git diff` for small fixes with zero unchecked code; a fresh reviewer on `git diff <Base>` for full
+     milestone or `git diff <RunStart>` for partial milestone — without `..HEAD`, so the uncommitted fix is
+     included — plus Round 1 summary and unchecked paths otherwise) — the rest of it (`→ milestone fix`
+     items, suite fixes) goes to the whole-diff reviewer of its area, or, in a 1-slice partial run where a
+     full-suite fix ran, to a fresh whole-diff template C reviewer on `git diff <RunStart>` (without
+     `..HEAD`, so the uncommitted fix is included; + risk reviewer if risky; if Round 1 returns
+     `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A -- . ':!docs/design/'`, run one
+     follow-up fix, `git add -N` on new `??` files, run `ponytail-review` on fix-only `git diff`, then
+     Round 2 per SKILL Rules: Rounds — SendMessage keeping staged fix-only `git diff` for small fixes, or
+     `git reset -q HEAD` + temporary `git add -N` on new `??` fix files + fresh reviewer on
+     `git diff <RunStart>` otherwise; `code review ≤2`) — and `ponytail-review` runs on the fix-only
+     `git diff`; then stage all fix files (`git add -A -- . ':!docs/design/'` so any unstaged Round 2 fix is
+     included, excluding untracked `docs/design/`) and make one local commit, which deletes the
+     `→ milestone fix` items it fixed from `Deferred`, and the re-runs SKILL Rules: Tests names (on
      rejection or stop, run `git reset -q HEAD` so no staged or `intent-to-add` entries linger). Doc-only fixes Claude makes itself, in the same
      commit, re-checked by the reviewers whose findings they fix; a foundation line changes here only to
      apply an `accepted` decision record (anything else: Change).

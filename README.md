@@ -209,8 +209,8 @@ resumes.
 
 `./install.sh --agy` (or `./install.sh`) installs the `agy/` edition into `~/.gemini/config/` for Antigravity CLI in Orca IDE:
 - **100% Vertex AI billing guardrails:** `run-agent.sh --preflight` and every subprocess call hard-block unless `GOOGLE_GENAI_USE_VERTEXAI=true` and `GOOGLE_CLOUD_PROJECT` are set, `GEMINI_API_KEY` / `GOOGLE_API_KEY` are unset, and `~/.gemini/antigravity-cli/settings.json` uses a Vertex `gemini-4-neon-*` or `gemini-4-hydrogen-*` model (Carbon is disabled).
-- **Neon + Hydrogen role split:** `gemini-4-neon-high` coordinates, plans, runs default Orca workers, and handles every standard review (design, Step 6 code, conditional integrated whole-diff, foundation, milestone, and re-check); `gemini-4-neon-xhigh` implements Hard/Risk units and escalations and runs dedicated risk-lens, foundation, change, and launch security audits; `gemini-4-hydrogen-high` runs parallel `team-survey` repo explorers.
-- **Parallel Orca child worktrees & integrated whole-diff gate:** feature designs split disjoint file scopes into parallel implementation units (`U1..Uk`, up to 4 concurrent child worktrees integrated uncommitted into `current` via `git add -N` + `git diff --binary` + `git apply --check`), and milestone runs fan out up to 5 independent slices concurrently after a thin committed contract slice. Multi-unit features and ≥2-slice partial (or full) milestone runs trigger a fresh integrated whole-diff review in parallel with full suites; a full-suite fix round triggers a fresh whole-diff re-check after the fix before re-running failed/affected tests (single-unit features with passing suites add zero extra rounds).
+- **Neon + Hydrogen role split:** `gemini-4-neon-high` coordinates, plans, runs escalation and post-integration fix workers, and handles every standard code/design review (design, Step 6 code, conditional integrated whole-diff, foundation, milestone code areas, and re-check); `gemini-4-neon-xhigh` implements Hard/Risk units and runs dedicated risk-lens, foundation, change, and launch security audits; `gemini-4-hydrogen-xhigh` runs default Orca implementation workers (enabling cross-model Hydrogen-build → Neon-review checks); `gemini-4-hydrogen-high` runs parallel `team-survey` repo explorers and the docs-only area on multi-area split milestone reviews.
+- **Parallel Orca child worktrees, `## Not checked` gate & fresh-eyes Round 2:** feature designs split disjoint file scopes into parallel implementation units (`U1..Uk`, up to 4 concurrent child worktrees integrated uncommitted into `current` via `git add -N` + `git diff --binary` + `git apply --check`), and milestone runs fan out up to 5 independent slices concurrently after a thin committed contract slice. Multi-unit features and ≥2-slice partial (or full) milestone runs trigger a fresh integrated whole-diff review in parallel with full suites (splitting by area above 30 files or 1,500 diff lines; 45/60 tool-call caps), and a full-suite fix round triggers a fresh whole-diff re-check after the fix before re-running failed/affected tests (single-unit features with passing suites add zero extra rounds); unchecked code paths in `## Not checked` block approval until verified or closed, and substantial Round 1 fixes (≥100 diff lines, ≥3 files, or unchecked code) automatically run Round 2 as a fresh-eyes whole-diff sweep instead of a narrow patch-only re-check.
 - **Exact-model read-only subprocesses (`run-agent.sh`):** runs headless `agy --agent <team-reviewer|team-survey> --model <gemini-4-neon-*|gemini-4-hydrogen-*>` with Orca parent hooks stripped, bypassing `invoke_subagent`'s internal model-tier mapping while enforcing read-only tool lists.
 
 ## Design quality bar
@@ -258,9 +258,10 @@ Other details that came out of real runs:
   every technical choice stays Claude's.
 - Reviewer and critic are Claude models; the worker is Claude Sonnet unless you name another agent.
   The code review always crosses models (Opus reviews Sonnet's or another agent's code, Sonnet reviews
-  Claude's own). In the `agy/` copy, `run-agent.sh` splits Gemini 4 Neon (coordinator, default/Hard-Risk
-  workers, standard `high` reviews, and dedicated `xhigh` risk/launch security audits) and Gemini 4
-  Hydrogen (parallel `team-survey` explorers) on Vertex AI.
+  Claude's own). In the `agy/` copy, `run-agent.sh` splits Gemini 4 Neon (coordinator, Hard/Risk and
+  escalation workers, standard `high` reviews, and dedicated `xhigh` risk/launch security audits) and
+  Gemini 4 Hydrogen (default `xhigh` implementation workers, parallel `team-survey` explorers, and
+  docs-area split milestone reviews) on Vertex AI — preserving cross-model review on default code.
 - Long runs get compacted. Claude Code re-attaches only about the first 5,000 tokens of a skill; the
   skill tells the driver to re-read it after a compaction (in agy through its description). Like the
   gates, that is model compliance.
