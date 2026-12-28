@@ -33,7 +33,7 @@ CLAUDE_REVIEWERS = {
 }
 CLAUDE_UNAVAILABLE = 75
 CLAUDE_NO_SESSION = 3
-CLAUDE_LIMIT_OR_LOGIN = re.compile(r"\b(your|usage|session|hour|weekly|opus|spend|rate)[ -]limit|log ?in\b|logged out|authenticat|oauth|credit balance", re.I)
+CLAUDE_LIMIT_OR_LOGIN = re.compile(r"\b(your|usage|session|hour|weekly|opus|spend|rate)[ _-]limit|out of extra usage|log ?in\b|logged out|authenticat|oauth|credit balance", re.I)
 CLAUDE_TOOLS = "Read,Grep,Glob,WebSearch"
 CLAUDE_NOTE = """
 
@@ -114,12 +114,18 @@ def claude_env() -> dict:
 
 def claude_problem() -> str:
     """Why Claude can't be used on the subscription, or "" when it can (a used-up limit shows only on a run)."""
-    try:
-        proc = subprocess.run(["claude", "auth", "status"], env=claude_env(), capture_output=True, text=True, timeout=30)
-        auth = json.loads(proc.stdout)
-    except FileNotFoundError:
-        return "'claude' executable not found on PATH"
-    except (subprocess.TimeoutExpired, ValueError):
+    auth = None
+    for _ in range(2):  # one hiccup must not send a whole run to Vertex
+        try:
+            proc = subprocess.run(["claude", "auth", "status"], env=claude_env(), capture_output=True, text=True, timeout=30)
+            auth = json.loads(proc.stdout)
+        except FileNotFoundError:
+            return "'claude' executable not found on PATH"
+        except (subprocess.TimeoutExpired, ValueError):
+            continue
+        if isinstance(auth, dict):
+            break
+    if not isinstance(auth, dict):
         return "`claude auth status` gave no answer"
     if not auth.get("loggedIn"):
         return "not logged in (run `claude auth login`)"
@@ -155,9 +161,6 @@ def run_claude(model: str, prompt_text: str, out_file: pathlib.Path, conv_id: st
     except subprocess.TimeoutExpired:
         unavailable(f"timed out after {timeout_sec}s", {})
     raw = {"returncode": proc.returncode, "stdout": proc.stdout, "stderr": proc.stderr}
-    if conv_id and proc.returncode != 0 and "No conversation found" in proc.stdout + proc.stderr:
-        out_file.write_text(json.dumps({"status": "NO_SESSION", **raw}, ensure_ascii=False, indent=2), encoding="utf-8")
-        fail(f"Claude has no conversation {conv_id} for this folder: run it fresh", code=CLAUDE_NO_SESSION)
     try:
         data = json.loads(proc.stdout)
     except ValueError:
@@ -166,7 +169,10 @@ def run_claude(model: str, prompt_text: str, out_file: pathlib.Path, conv_id: st
         data = {}
     response = str(data.get("result") or "")
     if proc.returncode != 0 or data.get("is_error") or not response.strip():
-        why = (response or proc.stderr or "no answer").strip()[:300]
+        if conv_id and "No conversation found" in proc.stdout + proc.stderr:
+            out_file.write_text(json.dumps({"status": "NO_SESSION", **raw}, ensure_ascii=False, indent=2), encoding="utf-8")
+            fail(f"Claude has no conversation {conv_id} for this folder: run it fresh", code=CLAUDE_NO_SESSION)
+        why = (response or str(data.get("errors") or "") or proc.stderr.strip() or ("" if data else proc.stdout) or "no answer").strip()[:300]
         if CLAUDE_LIMIT_OR_LOGIN.search(why) or data.get("api_error_status") in (401, 403, 429):
             unavailable(why, raw)
         out_file.write_text(json.dumps({"status": "ERROR", **raw}, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -175,7 +181,7 @@ def run_claude(model: str, prompt_text: str, out_file: pathlib.Path, conv_id: st
     session_id = data.get("session_id", "")
     out_file.write_text(
         json.dumps({"conversation_id": session_id, "status": "SUCCESS", "model": model, "response": response,
-                    "duration_seconds": data.get("duration_ms", 0) / 1000, "usage": data.get("usage"),
+                    "duration_seconds": (data.get("duration_ms") or 0) / 1000, "usage": data.get("usage"),
                     "modelUsage": data.get("modelUsage")}, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )

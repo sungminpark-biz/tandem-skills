@@ -11,6 +11,11 @@ FAKE = '''#!/usr/bin/env python3
 import json, os, pathlib, sys
 name, args = pathlib.Path(sys.argv[0]).name, sys.argv[1:]
 if args[:2] == ["auth", "status"]:
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        sys.exit("auth status must run in the cleaned environment")
+    once = os.environ.get("FAKE_AUTH_FAIL_ONCE")
+    if once and not os.path.exists(once):
+        open(once, "w").close(); sys.exit("hiccup")
     print(os.environ.get("FAKE_AUTH") or json.dumps({"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty"}))
     sys.exit()
 stdin = sys.stdin.read() if name == "claude" else ""
@@ -22,6 +27,12 @@ if mode == "limit0":
     print(json.dumps({"is_error": True, "result": "You've hit your limit"})); sys.exit(0)
 if mode == "nosession":
     sys.stderr.write("No conversation found with session ID: x"); sys.exit(1)
+if mode == "plain":
+    print("Claude usage limit reached"); sys.exit(1)
+if mode == "status429":
+    print(json.dumps({"is_error": True, "result": "API Error", "api_error_status": 429})); sys.exit(1)
+if mode == "nosession0":
+    print(json.dumps({"is_error": True, "result": "No conversation found with session ID: x"})); sys.exit(0)
 if mode == "overloaded":
     print(json.dumps({"is_error": True, "result": os.environ.get("FAKE_ERROR", "API Error: 529 Overloaded")})); sys.exit(1)
 if mode == "slow":
@@ -76,7 +87,9 @@ def main() -> None:
         assert json.loads(out.read_text())["status"] == "SUCCESS"
 
         _, call = review("claude-opus-5-6-high", "c1")
-        assert call["args"][-2:] == ["--resume", "c1"]
+        args = call["args"]
+        assert args[-2:] == ["--resume", "c1"] and opt("--effort") == "high"
+        assert opt("--allowedTools") == opt("--tools") and opt("--permission-mode") == "dontAsk" and "--strict-mcp-config" in args
 
         # A review that quotes the lost-conversation message is still an answer
         assert review("claude-opus-5-6-high", "c1", FAKE_RESULT="No conversation found")[0].returncode == 0
@@ -90,6 +103,8 @@ def main() -> None:
         (t / "selected").write_text("")
         _, call = review("claude-opus-5-6-high", CLAUDE_CONFIG_DIR="/old", **orca)
         assert "CLAUDE_CONFIG_DIR" not in call["env"]
+        _, call = review("claude-opus-5-6-high", CLAUDE_CONFIG_DIR="/old", ORCA_CLAUDE_USER_CONFIG_DIR="/user", **orca)
+        assert call["env"]["CLAUDE_CONFIG_DIR"] == "/user"
 
         # A passing error is not a reason to spend Vertex credits
         assert review("claude-opus-5-6-high", FAKE_MODE="overloaded")[0].returncode == 1
@@ -100,14 +115,19 @@ def main() -> None:
         assert review("claude-opus-5-6-high", FAKE_AUTH=token)[0].returncode == 0
 
         # Claude can't answer -> 75, the reason in the output; a lost conversation -> 3
+        assert review("claude-opus-5-6-high", FAKE_AUTH_FAIL_ONCE=f"{tmp}/hiccup")[0].returncode == 0
+        for mode in ("plain", "status429"):
+            assert review("claude-opus-5-6-high", FAKE_MODE=mode)[0].returncode == 75, mode
         for mode in ("limit", "limit0"):
             proc, _ = review("claude-opus-5-6-high", FAKE_MODE=mode)
             assert proc.returncode == 75 and "hit your limit" in proc.stderr, proc
         assert json.loads(out.read_text())["status"] == "CLAUDE_UNAVAILABLE"
         assert review("claude-opus-5-6-high", FAKE_MODE="slow", TEAM_AGENT_TIMEOUT_SEC="1")[0].returncode == 75
-        assert review("claude-opus-5-6-high", "x", FAKE_MODE="nosession")[0].returncode == 3
+        for mode in ("nosession", "nosession0"):
+            assert review("claude-opus-5-6-high", "x", FAKE_MODE=mode)[0].returncode == 3, mode
         api = json.dumps({"loggedIn": True, "authMethod": "api_key", "apiProvider": "firstParty"})
-        for auth in ('{"loggedIn": false}', api, "garbage"):
+        vertex = json.dumps({"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "vertex"})
+        for auth in ('{"loggedIn": false}', api, vertex, "garbage", "null", "[]"):
             proc, call = review("claude-opus-5-6-high", FAKE_AUTH=auth)
             assert proc.returncode == 75 and call is None, proc
 

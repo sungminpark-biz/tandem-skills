@@ -34,8 +34,7 @@ Let `<RUN_AGENT>` be `<directory of this SKILL.md>/run-agent.sh` (`~/.gemini/con
   → Run Feature step 6 Round 1 with fresh `team-reviewer` runs via `<RUN_AGENT>`: a feature on
   `claude-opus-5-6-high` with template C (+ parallel `claude-opus-5-6-xhigh` risk-lens reviewer with separate
   `*-risk-req.md` when risky per Rules), or a milestone (full or partial) with `foundation.md` Build's
-  whole-diff reviewers (`claude-opus-5-6-high` code areas, `claude-opus-5-6-xhigh` risky area/sole reviewer,
-  `gemini-4-hydrogen-high` docs-only area when split) and prompt minus its "the full suites are running" line. Always resolve any
+  whole-diff reviewers (`claude-opus-5-6-xhigh` risky area/sole reviewer, `claude-opus-5-6-high` the rest) and prompt minus its "the full suites are running" line. Always resolve any
   unchecked code paths in `## Not checked` per Rules. If Round 1 raises accepted findings, the coordinator
   runs `git add -A -- . ':!docs/design/'` (staging feature files, not a commit) and makes the fixes itself
   (no worker round; left uncommitted) so `git diff` shows only them, runs `git add -N` only on new
@@ -65,8 +64,8 @@ subscription to save them.
 | Role | Runs as | Model | Gemini fallback |
 | :--- | :--- | :--- | :--- |
 | **Coordinator**: plan, design doc, verifying findings, `ponytail-review`, tests, gates, reports | this `agy` session | Gemini 4 Neon (`high`/`xhigh`) | — |
-| **Survey** (broad tasks, ≥2 areas) and the docs-only area of a split milestone review | `<RUN_AGENT>` `team-survey` / `team-reviewer` | `gemini-4-hydrogen-high` | — |
-| **Standard review**: every design, code, whole-diff, foundation, milestone code-area and re-check review | `<RUN_AGENT>` `team-reviewer` | `claude-opus-5-6-high` | `gemini-4-neon-high` |
+| **Survey** (broad tasks, ≥2 areas) | `<RUN_AGENT>` `team-survey` | `gemini-4-hydrogen-high` | — |
+| **Standard review**: every design, code, whole-diff, foundation, milestone-area and re-check review | `<RUN_AGENT>` `team-reviewer` | `claude-opus-5-6-high` | `gemini-4-neon-high` |
 | **Risk review**: the risk lens, risky milestone areas, launch audits | `<RUN_AGENT>` `team-reviewer` | `claude-opus-5-6-xhigh` | `gemini-4-neon-xhigh` |
 | **Default worker** | Orca `worker-start` | `--agent claude --model claude-sonnet-5-6 --effort high` | `--agent antigravity --model gemini-4-hydrogen-xhigh` |
 | **Hard/Risk worker**, escalations, post-integration fixes | Orca `worker-start` | `--agent claude --model claude-sonnet-5-6 --effort xhigh` | `--agent antigravity --model gemini-4-neon-xhigh` |
@@ -80,21 +79,25 @@ Below, `sonnet-high` and `sonnet-xhigh` stand for the two workers' flags.
    cryptographic/security boundaries.
 
 **Escalation** within the round limits: a `sonnet-high` worker whose review or test fix fails or stalls →
-`sonnet-xhigh`; a failing `sonnet-xhigh` or fallback `gemini-4-hydrogen-xhigh` → `--agent antigravity
---model gemini-4-neon-xhigh` (Vertex; name it in the report).
+`sonnet-xhigh`; a fallback `gemini-4-hydrogen-xhigh` → `sonnet-xhigh` (Claude still out, or a Vertex-only run: `gemini-4-neon-xhigh`).
+`sonnet-xhigh` is the last automatic step: if it fails too, stop and let the user pick an Opus worker
+(`--agent claude --model claude-opus-5-6 --effort high`, Neon reviews on Vertex), a `gemini-4-neon-xhigh`
+worker (Vertex), or stopping there. If the picked one fails, stop and report. Never move to Vertex on
+quality grounds without that answer.
 
-**Gemini fallback.** Apart from that last escalation, use the last column only when:
-- the user names a Gemini worker ("implement with agy", "agy로 구현") → the workers only;
+**Gemini fallback.** Use the last column only when:
+- the user names or picks a Gemini worker ("implement with agy", "agy로 구현") → the workers only;
 - the user names an Opus worker → every review round of its code (no model reviews its own);
 - the user asks for Vertex only ("Vertex만 써") → every Claude role, for this run;
 - Preflight prints `CLAUDE_UNAVAILABLE` → every Claude role, until the user says Claude is back;
-- `<RUN_AGENT>` exits 75 (login, usage limit, timeout) → that review, with the same prompt file (after a
-  timeout set `TEAM_AGENT_TIMEOUT_SEC=1800` for it). Exit 1 → run it on Claude once more first;
+- `<RUN_AGENT>` exits 75 (login, usage limit, timeout) → that review, with the same prompt file (a resumed
+  Round 2: a Fresh-eyes prompt instead; after a timeout set `TEAM_AGENT_TIMEOUT_SEC=1800`). Exit 1 → run it
+  on Claude once more; exit 1 again → the same fallback;
 - `worker-read` shows a Claude worker stopped on a login or usage-limit message, or can't start for that reason →
   `orca orchestration worker-stop --dispatch <dispatch_id> --json` (exit 1: not proven stopped → don't
   start another in that worktree; ask the user to close its tab), then the fallback worker in the same
   worktree with the restart line under Orca worker: Wait. This isn't the unit's one restart.
-After an exit 75 or a stopped worker the fallback covers that one review or worker: try Claude first for
+After a failed `<RUN_AGENT>` call or a stopped worker the fallback covers that one review or worker: try Claude first for
 the next one, unless that model's limit message gave a reset time that hasn't come yet. Say each fallback
 in one line when it happens, and name it with its reason at the gate and in the report: it spends Vertex
 credits. A `conversation_id` belongs to the model that made it: a resumed Round 2 stays on Round 1's model;
@@ -103,10 +106,10 @@ on Neon the review isn't cross-model: say so in the report.
 
 ## Rules
 - **One feature or milestone per conversation.** Every call re-reads this whole conversation, which makes
-  the coordinator the largest Vertex cost. Before Preflight, if this conversation already finished a
+  the coordinator the largest Vertex cost. Before starting any route, if this conversation already finished a
   `/team` run or holds long unrelated work, don't start: give the user one message to paste into a new
   agy conversation in the same worktree (`/team <request>`, plus the paths of the design doc or
-  foundation it needs and any decision made only in chat), and end your turn; "여기서 해" / "do it here"
+  foundation it needs, files left uncommitted and any decision made only in chat), and end your turn; "여기서 해" / "do it here"
   overrides. Continuing a run, its re-check, and "이어서 진행해줘" stay where they are. During a run keep
   bulk out of the conversation: send test, build and search output to `/tmp/team/<slug>/` and read only
   the failing part or the tail; read the line ranges you need, not whole large files; don't re-read a
@@ -162,10 +165,9 @@ on Neon the review isn't cross-model: say so in the report.
     /tmp/team/<slug>/<name>-r2-req.md /tmp/team/<slug>/<name>-r2.json <conversation_id>
   ```
   - **Every standard code/design review** — design reviews, Step 6 feature unit and slice code reviews
-    (template C), conditional integrated whole-diff reviews, foundation reviews, milestone code-area
-    whole-diff reviews, and re-checks — uses **`claude-opus-5-6-high`** (never downgrade a code/design reviewer
-    below it or its matrix fallback; only the dedicated docs & production-steps area on a multi-area split
-    milestone review uses `gemini-4-hydrogen-high`).
+    (template C), conditional integrated whole-diff reviews, foundation reviews, milestone-area
+    whole-diff reviews, and re-checks — uses **`claude-opus-5-6-high`** (never downgrade a reviewer
+    below it or its matrix fallback).
   - A **risk reviewer** — a second parallel `<RUN_AGENT>` call on **`claude-opus-5-6-xhigh`** scoped
     explicitly to a **dedicated risk lens** (money/double-processing/accounting invariants,
     auth/permissions/tenancy bypass, irreversible data loss or migration rollback,
@@ -204,7 +206,7 @@ on Neon the review isn't cross-model: say so in the report.
       Critical/required item), carry those unchecked code paths into **Fresh-eyes Round 2** below.
     - If Round 1 returned `APPROVE`/`ready` with no open contested items: verify those exact paths directly
       yourself (if small, ≤3 functions/files), or launch **one targeted follow-up `team-reviewer`** (same
-      model, scoped strictly to those unchecked paths + diff) as **Round 1 completion** (does not consume
+      model, Claude first if Round 1 was a one-off Gemini fallback; scoped strictly to those unchecked paths + diff) as **Round 1 completion** (does not consume
       Round 2; if it raises `REQUEST_CHANGES`/`needs revision`, fix and run Round 2 within `≤2` rounds).
     - **Termination**: if real code paths still remain in `## Not checked` after Round 2 or after that single
       Round 1 completion reviewer, verify ≤3 (functions/files) directly yourself and record them in Report T;
@@ -220,7 +222,7 @@ on Neon the review isn't cross-model: say so in the report.
       If resuming `<conversation_id>` fails (exit 3 from Claude), run Fresh-eyes Round 2 at the same model.
     - **Fresh-eyes Round 2** (substantial fixes: `≥100` diff lines OR `≥3` files changed in the fix, OR any
       unchecked code paths in Round 1's `## Not checked`): launch a **brand-new** `<RUN_AGENT>` run at the
-      same model (Claude first if Round 1 was an exit-75 fallback; **no** `<conversation_id>`), passing:
+      same model (Claude first if Round 1 was a one-off Gemini fallback; **no** `<conversation_id>`), passing:
       - for code reviews: the **full updated combined diff** (`git diff HEAD` for features/units/slices;
         `git diff <Base>` or `git diff <RunStart>` without `..HEAD` for uncommitted milestone-end fixes or
         milestone re-checks), updated file list/refs;
@@ -312,7 +314,7 @@ on Neon the review isn't cross-model: say so in the report.
 - **Preflight**, once before the survey:
   - Run `~/.gemini/config/skills/team/run-agent.sh --preflight` (verifies the Vertex env/config,
     `ponytail-review`, `team-reviewer`, `team-survey`, the Claude login, and that no variable makes Claude
-    workers bill an API key or cloud project). Any non-zero exit is an
+    workers bill an API key or cloud project: that stops a Vertex-only run too). Any non-zero exit is an
     immediate stop. `CLAUDE_UNAVAILABLE` isn't: tell the user its reason in one line (they can log in and
     say so) and go on with the Gemini fallback. If
     `default_ui_model` in its output is Hydrogen, Neon (Medium), or `default` (unset), note it in one line
@@ -454,7 +456,7 @@ on Neon the review isn't cross-model: say so in the report.
     --worktree <current | new-child> \
     --agent claude --model claude-sonnet-5-6 --effort <high | xhigh> \
     --timeout-ms 120000 --json
-  # Gemini fallback or last escalation (no --effort, the model name carries it):
+  # Gemini worker (no --effort, the model name carries it):
   #   --agent antigravity --model <gemini-4-hydrogen-xhigh | gemini-4-neon-xhigh>
   ```
   - Check the start receipt (`failedStage` / `residualResources` on non-zero exit → do **not** blind
@@ -589,14 +591,15 @@ questions and worker_done in <the user's language>.
 ```
 **T — report**: first, each goal and done criterion of the user's request or milestone: met / partly /
 not, with evidence (a file, a command's output) — a partly or not opens the report and the work is not
-called done · design doc · Gemini fallbacks and escalations that spent Vertex credits (role, reason), or none · workers (`agent · model ·
+called done · design doc · Gemini fallbacks and Gemini workers (role, reason), or none · workers (`agent · model ·
 effort`, parallel units/slices and dispatch ids, or none: why) · reviewers used
 (the `reviewer:` line of each run, plus whether an
 integrated whole-diff or fresh-eyes Round 2 ran, and how any `## Not checked` code paths were resolved) · files · what review changed · code review rounds
 and fixes · `ponytail-review` applied / rejected · tests and full suites (fresh output from your own run;
 after a fix, which ones re-ran) · production steps left to do (the design doc's: who, where) · open
-issues, and deferred findings with why · last line: the message that starts the next feature or milestone in
-a new agy conversation.
+issues, and deferred findings with why · last line, unless the run
+stopped for the user's decision: the message that starts the next feature or milestone (or this one's
+remaining slices) in a new agy conversation.
 
 ## Gotchas
 - Run long commands (full suites, builds, ≥2 parallel `<RUN_AGENT>` calls) with `run_command` in the

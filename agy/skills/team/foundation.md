@@ -76,7 +76,8 @@ docs/design/foundation/
    ## Foundation ready — approval requested
    Charter one line · decisions (one line each, + what review changed) · M1 slices (parallel groups &
    worker tiers), later milestones one line each (candidate milestones merged, split, dropped or added,
-   and why) · review: raised / accepted / rebutted · contested (your call) · open questions
+   and why) · review: raised / accepted / rebutted · contested (your call) · open
+   questions · any Gemini fallback (role, why)
    Reply "approve" and I'll give you the message that starts M1, or tell me what to change.
    ```
    Approved → decisions `accepted`; then give the message that
@@ -92,7 +93,7 @@ Before launch, neither is a safety rule that guards only test data (not users, m
 services). The gate names each such line ("015: Codex implements → not followed: Orca worker
 `claude · claude-sonnet-5-6`"; a safety rule
 with its cost per slice) and the milestone design doc records it; the user may keep a non-billing process
-rule by saying so, or drop it for good with a Change (API-key billing is never enabled). The user
+rule by saying so, or drop it for good with a Change (SKILL's Billing rule always holds: no API keys, Carbon or other vendors' agents). The user
 saying "you implement it" in the request still wins.
 1. **Plan** (≤10 minutes, `SKILL.md` Preflight first, then parallel `<RUN_AGENT> gemini-4-hydrogen-high
    team-survey` per area when broad, plus SKILL step 1's coordinator `search_web` when a slice picks
@@ -103,8 +104,9 @@ saying "you implement it" in the request still wins.
    with no dependency between them and no shared source files are **parallel** (if two slices only collide
    on a small shared type/migration, pull that contract into an earlier thin slice so both run in
    parallel). A milestone design doc already exists (a stopped run) → re-check it against the current
-   code; slices its `Approved:` line lists that are still valid go to Build with no new gate; any other
-   slice, or a substantial change, goes through review and the gate.
+   code; slices its `Approved:` line lists that are still valid go to Build with no new gate (a Gemini worker
+   tier written there or in `slices.md` not marked there as the user's pick becomes `sonnet-high`/`sonnet-xhigh` by the
+   Hard/Risk bar: say so in one line); any other slice, or a substantial change, goes through review and the gate.
 2. **One milestone design doc** `docs/design/<YYYYMMDD>-m<n>-<slug>.md` (let `<m-slug>` be `m<n>-<slug>`):
    the product plan (template D's line, once for the milestone; the slices' D leave it out), shared
    interfaces and migrations first, then template D per slice (including each slice's Worker tier and
@@ -149,10 +151,10 @@ saying "you implement it" in the request still wins.
    - **Single ready slice (no other slice ready in parallel)**:
      - Start in `--worktree current <the slice tier's flags> --timeout-ms 120000 --json`
        and end your turn until Orca wakes you.
-     - Once reviewed and locally committed, if the next step is a **single** dependent slice using the
-       **same tier**, send its spec via `orca orchestration send --to dispatch:<dispatch_id>
+     - Once reviewed and locally committed, if the next step is a **single** dependent slice whose
+       tier is what this worker **actually runs on** (agent, model and effort), send its spec via `orca orchestration send --to dispatch:<dispatch_id>
        --subject "Slice <next-id>" --body "Read and implement /tmp/team/<m-slug>/spec-<next-id>.md"
-       --json`. If the next step uses a different tier or fans out into ≥2 parallel slices, release
+       --json`. If its tier differs (usual after a Gemini fallback or an escalation) or the next step fans out into ≥2 parallel slices, release
        the settled worker (`orca orchestration worker-release --dispatch <dispatch_id> --json`) before
        starting the new worker(s).
    - **Parallel slices (≥2 slices ready at once — up to 5 concurrent child worktrees)**:
@@ -197,9 +199,8 @@ saying "you implement it" in the request still wins.
      --exclude-standard | sed "s|^|$PWD/|"`, and `ast-grep` / `grep -rn` of the changed names to
      `/tmp/team/<m-slug>/`, then run parallel `<RUN_AGENT>` `team-reviewer` calls (`WaitMsBeforeAsync: 500`
      in one turn), one per area — one for ≤30 files and ≤1,500 diff lines, else up to 3 (e.g. data and
-     server code; screens and tests; docs and production steps) — with the prompt below: code areas run on
-     `claude-opus-5-6-high`, and when split into ≥2 areas with a dedicated docs & production-steps reviewer
-     that docs-only area runs on **`gemini-4-hydrogen-high`**. When any reviewed slice is risky, run the data
+     server code; screens and tests; docs and production steps) — with the prompt below, on
+     `claude-opus-5-6-high`. When any reviewed slice is risky, run the data
      and server area (or the sole reviewer for ≤30 files and ≤1,500 diff lines) on `claude-opus-5-6-xhigh`
      instead of adding a separate risk reviewer: it runs **all** sections of the whole-diff prompt below
      (never omitting general sections since no separate standard reviewer covers its area) while also
@@ -262,8 +263,8 @@ saying "you implement it" in the request still wins.
    or idle alone); set the unfinished slice `blocked: <reason>` (commit that `slices.md` update if the
    milestone worktree is otherwise clean; its child worktree stays). Report with template T and end your
    turn — for a Change, its approval request (Change step 3) is the report. A code review not approved
-   after round 2 stays uncommitted: the user picks one more round (a new worker one step up
-   SKILL's Escalation in that slice's worktree after releasing the prior dispatch), accept as is, or drop it (revert that
+   after round 2 stays uncommitted: the user picks one more round (a new worker: `sonnet-xhigh`, or after that one
+   SKILL Escalation's choices, naming which spend Vertex credits, in that slice's worktree after releasing the prior dispatch), accept as is, or drop it (revert that
    slice's files; a child: `orca worktree rm --worktree path:<child> --force`); then the run continues
    with no new gate. The milestone/whole-diff review's fix not approved after round 2 stays uncommitted and
    every slice stays `done`: the user picks one more round, accepts it as is, or drops it (revert the fix's
@@ -282,7 +283,7 @@ and money code built so far (one reviewer per area; output sections: `## Verdict
 `## Findings` with `file:line`, concrete exploit/failure path, and evidence, and `## Not checked`). Resolve
 any unchecked auth/customer-data/money code paths in `## Not checked` before recording completion (verify ≤3
 directly, or run one targeted follow-up reviewer per area; if >3 still remain, stop and report the partial
-audit without marking the charter). Turn its findings into fix slices, propose a Change for the safety rules
+audit without marking the charter). Report any Gemini fallback (role, why). Turn its findings into fix slices, propose a Change for the safety rules
 marked `Revisit when: launch` or recorded in design docs as not followed before launch, turn design docs'
 `Deferred` items that only test data made safe into fix slices, and add `launch risk review: <date>` to the
 charter.
@@ -300,7 +301,7 @@ expensive decision is needed), or on `/team foundation change: …`.
 3. Review: parallel reviewer (`<RUN_AGENT> claude-opus-5-6-high team-reviewer`) + dedicated risk-lens reviewer
    (`<RUN_AGENT> claude-opus-5-6-xhigh team-reviewer`, separate `*-risk-req.md` per SKILL Rules: Parallel
    risk-lens format, `WaitMsBeforeAsync: 500`) on what the change touches; resolve `## Not checked` and run
-   Round 2 per SKILL Rules: When Round 2 runs (≤2 rounds). Show it; end your turn.
+   Round 2 per SKILL Rules: When Round 2 runs (≤2 rounds). Show it, with any Gemini fallback (role, why); end your turn.
 4. Rejected → record `rejected`, charter edit reverted, slice back to its status. Approved → `accepted`,
    old record `superseded by NNN`; update affected `todo` slices; `done` slices built on the old
    decision get a rework slice ("S<k>: move S<n> to NNN").

@@ -101,4 +101,5 @@ fi
 if [[ "$DO_AGY" -eq 1 ]]; then
   echo "  agy:     use /team or /debate in a new Antigravity CLI session"
   echo "  preflight: ~/.gemini/config/skills/team/run-agent.sh --preflight"
+  echo "  claude:  /team reviews and builds with it: subscription login, and the ponytail plugin in Claude Code"
 fi
