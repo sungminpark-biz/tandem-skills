@@ -4,8 +4,10 @@
   `agy/`, and `README.md` has `README.ko.md`. A change to one goes to its pair in the same commit, or
   the commit message says `no-port: <why>`. `agy/agents/team-planner.md` has no Claude pair (it is the
   agy agent that Claude's /team starts for the product plan), and `agy/skills/team/run-agent.sh` +
-  `agy/agents/team-survey.md` have no Claude pair (they route agy's /team reviews and surveys to exact
-  Gemini 4 Neon/Hydrogen models on Vertex AI).
+  `agy/agents/team-survey.md` have no Claude pair (they run agy's /team reviews on the Claude subscription
+  and its surveys on Vertex AI, each on an exact model). `run-agent.sh` passes the body of
+  `agy/agents/team-reviewer.md` to Claude too, so that file must stay true for both. After changing
+  `run-agent.sh`: `python3 tests/test_run_agent.py` (fake CLIs, no model calls).
 - agy's agents (`team-reviewer`, `team-planner`, `team-survey`) have no tool that writes files or runs
   commands (file reads, web search): a change that needs git or grep output gives it to them as files.
 - After a context compaction Claude Code re-attaches only about the first 5,000 tokens of a skill (the
