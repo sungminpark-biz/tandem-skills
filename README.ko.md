@@ -90,7 +90,7 @@ ponytail (필수 — agy는 `install.sh`가 함께 설치하며, Claude Code에�
 
 확인: 새 Claude Code 또는 agy / Orca IDE 세션을 열고 `/team` 또는 `/debate`를 입력. `--claude`는 Claude의
 `/team`이 제품 기획에 쓰는 읽기 전용 agy 에이전트 `team-planner`도 설치합니다(`agy agents`로 확인). `--agy`는
-agy판 스킬을 `~/.gemini/config/`에 설치하며(100% Vertex AI 크레딧 기반 Gemini 4 Neon + Hydrogen —
+agy판 스킬을 `~/.gemini/config/`에 설치하며(지휘는 Vertex AI의 Gemini, 리뷰와 구현은 Claude 구독 —
 `~/.gemini/config/skills/team/run-agent.sh --preflight`로 검증), 셸이 없는 읽기 전용 `team-reviewer`와
 `team-survey` 에이전트를 위해 지휘자가 diff, `ast-grep` / `grep -rn` 참조, 절대 경로 파일 목록을 파일로 만들어 넘깁니다.
 예전 Gemini CLI판을 쓰던 경우: `install.sh`는 이제 `~/.gemini/skills`, `~/.gemini/agents`,
@@ -191,13 +191,15 @@ Claude가:
 /debate 세션 저장소를 Redis에서 Postgres로 옮겨야 할까?
 ```
 
-### Antigravity CLI (`agy`) — Gemini 4 Neon + Hydrogen (`agy/`)
+### Antigravity CLI (`agy`) — Gemini가 지휘, Claude가 리뷰와 구현 (`agy/`)
 
 `./install.sh --agy`(또는 `./install.sh`)는 Orca IDE 안의 Antigravity CLI를 위해 `agy/` 에디션을 `~/.gemini/config/`에 설치합니다:
-- **100% Vertex AI 과금 안전장치:** `run-agent.sh --preflight`와 모든 서브프로세스 호출에서 `GOOGLE_GENAI_USE_VERTEXAI=true` 및 `GOOGLE_CLOUD_PROJECT` 설정, `GEMINI_API_KEY` / `GOOGLE_API_KEY` 미설정, `~/.gemini/antigravity-cli/settings.json`의 Vertex `gemini-4-neon-*` / `gemini-4-hydrogen-*` 모델 구성을 강제(Hard Block, Carbon 비활성화)합니다.
-- **Neon + Hydrogen 역할 분담:** `gemini-4-neon-high`가 지휘·기획·에스컬레이션/통합 후 수정 워커와 모든 일반 코드·설계 리뷰(설계·Step 6 코드·조건부 통합 전체 diff·파운데이션·마일스톤 코드 영역·재검토)를 맡고, `gemini-4-neon-xhigh`가 고난도(Hard/Risk) 단위 및 위험(Risk) 전담 렌즈·파운데이션·변경·출시 보안 리뷰를 맡습니다. `gemini-4-hydrogen-xhigh`가 기본 Orca 구현 워커(Hydrogen 구현 → Neon 이종 모델 리뷰)를, `gemini-4-hydrogen-high`가 병렬 `team-survey` 코드 탐색과 다중 영역 분할 마일스톤의 문서·운영 단계 영역 리뷰를 맡습니다.
+- **Vertex 크레딧을 아끼는 구성:** Gemini 4 Neon이 지휘와 설계를, Gemini 4 Hydrogen이 코드 탐색을 Vertex AI에서 맡습니다. Claude Opus 5.6이 리뷰(`high`, 돈·인증·데이터에는 위험 전담 `xhigh` 추가)를, Claude Sonnet 5.6이 구현(`high`, 고난도·위험 단위, 에스컬레이션, 통합 후 수정은 `xhigh`)을 Claude 구독으로 맡습니다. PATH에 `claude`가 있고 구독 계정으로 로그인되어 있어야 하며, 워커용으로 Claude Code에 ponytail 플러그인도 필요합니다.
+- **Gemini 대체:** Claude 로그인이 풀리거나, 사용량이 다 차거나, 시간이 초과되거나, 오류로 계속 답하지 못하거나, 사용자가 Vertex만 쓰라고 하면 Gemini가 그 역할을 대신합니다(리뷰는 Neon, 구현은 Hydrogen이나 Neon). 어떤 역할을 왜 대신했는지 승인 화면과 보고서에 적습니다. 코드 품질 문제로는 사용자에게 묻지 않고 Vertex 워커로 넘기지 않습니다.
+- **대화 하나에 기능 또는 마일스톤 하나:** 호출할 때마다 대화 전체를 다시 읽어서 지휘자가 Vertex 비용의 가장 큰 몫이었습니다. 실행이 끝나면 다음 작업을 새 대화에서 시작할 메시지를 줍니다.
+- **과금 안전장치:** `run-agent.sh`는 `GOOGLE_GENAI_USE_VERTEXAI=true`, `GOOGLE_CLOUD_PROJECT` 설정, `GEMINI_API_KEY` / `GOOGLE_API_KEY` 미설정, 기본 모델이 Neon 또는 Hydrogen일 때만 Gemini를 실행합니다. Claude는 구독 로그인일 때만, API 키·게이트웨이·클라우드 제공자 변수를 제거하고 실행합니다.
 - **병렬 Orca 하위 워크트리 · `## Not checked` 게이트 · 백지(Fresh-eyes) 2라운드:** 기능 설계가 겹치지 않는 파일 범위를 병렬 구현 단위(`U1..Uk`, 동시에 최대 4개 하위 워크트리, `git add -N` + `git diff --binary` + `git apply --check`로 상위 워크트리에 미커밋 통합)로 나누고, 마일스톤 실행은 얇은 공통 계약 슬라이스를 먼저 커밋한 뒤 독립 슬라이스를 동시에 최대 5개까지 병렬로 만듭니다. 병렬 유닛 통합 및 2개 이상 슬라이스를 마친 부분(또는 전체) 마일스톤 실행은 전체 테스트와 병렬로 통합 diff 재검토를 실행하며(30파일 또는 1,500 diff줄 초과 시 영역 분할, 45/60 tool-call 상한), 전체 테스트 실패 후 수정 라운드가 돌면 수정 직후 통합 diff 재검토를 1회 수행한 뒤 실패·영향 테스트를 재실행합니다(전체 테스트가 통과한 단일 유닛 기능은 추가 라운드 0회). `## Not checked`에 미확인 코드가 남아 있으면 검증·해소 전까지 승인하지 않고, 대규모 1라운드 수정(≥100 diff줄, ≥3파일, 또는 미확인 코드 존재)은 2라운드를 백지 컨텍스트 전체 diff 스윕으로 자동 전환합니다.
-- **정확한 모델 지정 읽기 전용 서브프로세스(`run-agent.sh`):** Orca 상위 훅을 제거한 헤드리스 `agy --agent <team-reviewer|team-survey> --model <gemini-4-neon-*|gemini-4-hydrogen-*>`를 호출해 `invoke_subagent` 내부 모델 티어 매핑을 우회하면서 읽기 전용 도구 목록을 강제합니다.
+- **정확한 모델 지정 읽기 전용 서브프로세스(`run-agent.sh`):** Read·Grep·Glob·WebSearch만 허용한 헤드리스 `claude -p --safe-mode`, 또는 읽기 전용 도구 목록을 쓰는 헤드리스 `agy --agent <team-reviewer|team-survey>`를 실행합니다. 둘 다 Orca 상위 훅을 제거합니다.
 
 ## 설계 품질 기준
 
@@ -241,10 +243,9 @@ Claude가:
   합니다.
 - 리뷰어와 반론자는 Claude 모델이고, 워커는 다른 에이전트를 지정하지 않으면 Claude Sonnet입니다. 코드
   리뷰는 항상 모델을 건너갑니다(Opus가 Sonnet이나 다른 에이전트의 코드를, Sonnet이 Claude가 직접 짠
-  코드를 검토). `agy/`판은 Vertex AI 위에서 `run-agent.sh`로 Gemini 4 Neon(지휘자, Hard/Risk·에스컬레이션
-  워커, 일반 `high` 리뷰 및 위험·출시 보안 전담 `xhigh` 리뷰)과 Gemini 4 Hydrogen(기본 `xhigh` 구현
-  워커, 병렬 `team-survey` 탐색기, 다중 분할 마일스톤 문서 영역 리뷰)을 나눠 써 기본 코드의 이종 모델
-  교차 검증을 유지합니다.
+  코드를 검토). `agy/`판에서는 Claude Sonnet의 코드를 Claude Opus가 리뷰하므로, 일반·위험
+  리뷰가 모두 작성자와 같은 회사의 모델입니다. 실행 한 번에 Vertex 크레딧이 얼마나 줄고 Claude 사용량이
+  얼마나 빨리 차는지는 아직 전체 실행으로 재지 않았습니다.
 - 긴 실행은 컨텍스트가 압축됩니다. Claude Code는 스킬의 앞 약 5,000토큰만 다시 붙입니다. 스킬이 압축 뒤에
   자신을 다시 읽으라고 지시하지만(agy는 description으로), 게이트처럼 모델이 지켜야 하는 규칙입니다.
 - Claude가 아닌 구현 에이전트는 아직 마일스톤 전체를 돌려 보지 않았습니다. 사람 없이 돌아가야 하므로, 확인

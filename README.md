@@ -96,7 +96,7 @@ ponytail (required; bundled automatically for agy, install via plugin in Claude 
 Check: open a new Claude Code or agy / Orca IDE session and type `/team` or `/debate`. `--claude`
 also installs `team-planner`, the read-only agy agent Claude's `/team` starts for the product plan
 (`agy agents` lists it). `--agy` installs the agy copy of the skills into `~/.gemini/config/`
-(Gemini 4 Neon + Hydrogen on 100% Vertex AI credits — verify with
+(Gemini coordinates on Vertex AI, Claude reviews and builds on your Claude subscription — verify with
 `~/.gemini/config/skills/team/run-agent.sh --preflight`), with read-only `team-reviewer` and
 `team-survey` agents that have no shell: the coordinator writes the diff, `ast-grep` / `grep -rn`
 references and absolute-path file list for them. Coming from the old Gemini CLI copy: `install.sh` no longer touches
@@ -205,13 +205,15 @@ resumes.
 /debate Should we move session storage from Redis to Postgres?
 ```
 
-### Antigravity CLI (`agy`) — Gemini 4 Neon + Hydrogen (`agy/`)
+### Antigravity CLI (`agy`) — Gemini coordinates, Claude reviews and builds (`agy/`)
 
 `./install.sh --agy` (or `./install.sh`) installs the `agy/` edition into `~/.gemini/config/` for Antigravity CLI in Orca IDE:
-- **100% Vertex AI billing guardrails:** `run-agent.sh --preflight` and every subprocess call hard-block unless `GOOGLE_GENAI_USE_VERTEXAI=true` and `GOOGLE_CLOUD_PROJECT` are set, `GEMINI_API_KEY` / `GOOGLE_API_KEY` are unset, and `~/.gemini/antigravity-cli/settings.json` uses a Vertex `gemini-4-neon-*` or `gemini-4-hydrogen-*` model (Carbon is disabled).
-- **Neon + Hydrogen role split:** `gemini-4-neon-high` coordinates, plans, runs escalation and post-integration fix workers, and handles every standard code/design review (design, Step 6 code, conditional integrated whole-diff, foundation, milestone code areas, and re-check); `gemini-4-neon-xhigh` implements Hard/Risk units and runs dedicated risk-lens, foundation, change, and launch security audits; `gemini-4-hydrogen-xhigh` runs default Orca implementation workers (enabling cross-model Hydrogen-build → Neon-review checks); `gemini-4-hydrogen-high` runs parallel `team-survey` repo explorers and the docs-only area on multi-area split milestone reviews.
+- **Built to spend fewer Vertex credits:** Gemini 4 Neon coordinates and designs and Gemini 4 Hydrogen surveys, both on Vertex AI; Claude Opus 5.6 reviews (`high`, plus `xhigh` with a risk lens for money, auth and data) and Claude Sonnet 5.6 builds (`high`, `xhigh` for Hard/Risk units, escalations and post-integration fixes), both on your Claude subscription. Needs `claude` on PATH, logged in with a subscription, and the ponytail plugin in Claude Code for the workers.
+- **Gemini fallback:** when Claude is logged out, out of usage, times out or keeps failing to answer, or you ask for Vertex only, Gemini takes over that role (Neon reviews; Hydrogen or Neon builds), and the gate and the report say which role and why. Failed code never moves to a Vertex worker without asking you.
+- **One feature or milestone per conversation:** every call re-reads the whole conversation, so the coordinator was the largest Vertex cost. A run ends with the message that starts the next one in a new conversation.
+- **Billing guardrails:** `run-agent.sh` runs Gemini only with `GOOGLE_GENAI_USE_VERTEXAI=true`, `GOOGLE_CLOUD_PROJECT` set, no `GEMINI_API_KEY` / `GOOGLE_API_KEY`, and a Neon or Hydrogen default model; it runs Claude only on a subscription login, with API-key, gateway and cloud-provider variables removed.
 - **Parallel Orca child worktrees, `## Not checked` gate & fresh-eyes Round 2:** feature designs split disjoint file scopes into parallel implementation units (`U1..Uk`, up to 4 concurrent child worktrees integrated uncommitted into `current` via `git add -N` + `git diff --binary` + `git apply --check`), and milestone runs fan out up to 5 independent slices concurrently after a thin committed contract slice. Multi-unit features and ≥2-slice partial (or full) milestone runs trigger a fresh integrated whole-diff review in parallel with full suites (splitting by area above 30 files or 1,500 diff lines; 45/60 tool-call caps), and a full-suite fix round triggers a fresh whole-diff re-check after the fix before re-running failed/affected tests (single-unit features with passing suites add zero extra rounds); unchecked code paths in `## Not checked` block approval until verified or closed, and substantial Round 1 fixes (≥100 diff lines, ≥3 files, or unchecked code) automatically run Round 2 as a fresh-eyes whole-diff sweep instead of a narrow patch-only re-check.
-- **Exact-model read-only subprocesses (`run-agent.sh`):** runs headless `agy --agent <team-reviewer|team-survey> --model <gemini-4-neon-*|gemini-4-hydrogen-*>` with Orca parent hooks stripped, bypassing `invoke_subagent`'s internal model-tier mapping while enforcing read-only tool lists.
+- **Exact-model read-only subprocesses (`run-agent.sh`):** headless `claude -p --safe-mode` with only Read, Grep, Glob and WebSearch, or headless `agy --agent <team-reviewer|team-survey>` with its read-only tool list; Orca parent hooks are stripped from both.
 
 ## Design quality bar
 
@@ -258,10 +260,9 @@ Other details that came out of real runs:
   every technical choice stays Claude's.
 - Reviewer and critic are Claude models; the worker is Claude Sonnet unless you name another agent.
   The code review always crosses models (Opus reviews Sonnet's or another agent's code, Sonnet reviews
-  Claude's own). In the `agy/` copy, `run-agent.sh` splits Gemini 4 Neon (coordinator, Hard/Risk and
-  escalation workers, standard `high` reviews, and dedicated `xhigh` risk/launch security audits) and
-  Gemini 4 Hydrogen (default `xhigh` implementation workers, parallel `team-survey` explorers, and
-  docs-area split milestone reviews) on Vertex AI — preserving cross-model review on default code.
+  Claude's own). In the `agy/` copy Claude Opus reviews Claude Sonnet's code, so
+  standard and risk reviews share a vendor with the author. How much a run saves in Vertex credits, and
+  how fast it uses up a Claude plan, hasn't been measured on a full run yet.
 - Long runs get compacted. Claude Code re-attaches only about the first 5,000 tokens of a skill; the
   skill tells the driver to re-read it after a compaction (in agy through its description). Like the
   gates, that is model compliance.

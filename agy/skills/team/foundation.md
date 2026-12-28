@@ -1,10 +1,10 @@
 # /team: founded services
 
-Part of the team skill: its Model & Role Matrix, unconditional 100% Vertex Credit Billing rule, Rules,
+Part of the team skill: its Model & Role Matrix (models, `sonnet-high`/`sonnet-xhigh`, Gemini fallback), Rules,
 `<RUN_AGENT>` (`~/.gemini/config/skills/team/run-agent.sh`), Orca worker commands and templates (D, R, C,
 S, T) are in `SKILL.md`, already loaded. `docs/design/foundation/` is **canonical** for what gets built:
 design docs cite it and never override it; it changes only through **Change**. How the team works — who
-implements and on which Vertex Gemini 4 tier, parallel fan-out, approval unit, review rounds and reviewer
+implements and on which model, parallel fan-out, approval unit, review rounds and reviewer
 models, how often and how widely tests run, reports — belongs to this skill, not to the foundation, so a
 skill update reaches every service.
 ```
@@ -57,18 +57,18 @@ docs/design/foundation/
    M1 is a walking skeleton: the thinnest end-to-end path touching every decision once, outside
    production. Then order by risk (least-proven decision first), then value. Per slice: goal / decisions
    / scope (modules & disjoint files) / definition of done (SKILL Rules: Tests) / depends on / risk &
-   worker tier (`gemini-4-hydrogen-xhigh` default, or `gemini-4-neon-xhigh` when hitting SKILL's
+   worker tier (`sonnet-high` default, or `sonnet-xhigh` when hitting SKILL's
    Hard/Risk bar: money, auth, concurrency/locks, or data-changing migration except before launch). Status
    `todo` → `done` (reviewed and committed); `blocked: <reason>`. Detail M1 only.
 5. **Review**: write `/tmp/team/<slug>/ls-files.txt` (if code exists) and separate request files
-   (`foundation-req.md` for `neon-high`; `foundation-risk-req.md` for `neon-xhigh` per SKILL Rules:
-   Parallel risk-lens format), then run parallel reviewer (`<RUN_AGENT> gemini-4-neon-high team-reviewer`)
-   + dedicated risk-lens reviewer (`<RUN_AGENT> gemini-4-neon-xhigh team-reviewer`, `WaitMsBeforeAsync:
-   500`, in one turn): `neon-high` checks template R plus contradictions (decision vs charter, decision vs
+   (`foundation-req.md` for the standard one; `foundation-risk-req.md` for the risk lens per SKILL Rules:
+   Parallel risk-lens format), then run parallel reviewer (`<RUN_AGENT> claude-opus-5-6-high team-reviewer`)
+   + dedicated risk-lens reviewer (`<RUN_AGENT> claude-opus-5-6-xhigh team-reviewer`, `WaitMsBeforeAsync:
+   500`, in one turn): the standard reviewer checks template R plus contradictions (decision vs charter, decision vs
    decision, slice vs decision), a missing expensive decision or a cheap one listed, over-building against
    the caps, a safety rule whose cost the stage doesn't justify, M1 really touching every decision, and a
    slice too big or needlessly serialized when a thin `S<m>a` contract slice would unlock parallel slices;
-   `neon-xhigh` focuses strictly on risk-related contradictions, missing security/money/data-loss decisions,
+   the risk reviewer focuses strictly on risk-related contradictions, missing security/money/data-loss decisions,
    and safety-rule gaps. Resolve any unchecked code paths in `## Not checked` and run Round 2 per SKILL
    Rules: When Round 2 runs (≤2 rounds).
 6. **Gate**, then end your turn:
@@ -76,34 +76,37 @@ docs/design/foundation/
    ## Foundation ready — approval requested
    Charter one line · decisions (one line each, + what review changed) · M1 slices (parallel groups &
    worker tiers), later milestones one line each (candidate milestones merged, split, dropped or added,
-   and why) · review: raised / accepted / rebutted · contested (your call) · open questions
-   Reply "approve" and I'll propose M1, or tell me what to change.
+   and why) · review: raised / accepted / rebutted · contested (your call) · open
+   questions · any Gemini fallback (role, why)
+   Reply "approve" and I'll give you the message that starts M1, or tell me what to change.
    ```
-   Approved → decisions `accepted`, then a milestone run for M1.
+   Approved → decisions `accepted`; then give the message that
+   starts M1 in a new agy conversation (SKILL Rules: One feature or milestone per conversation).
 
 ## Milestone run
 Entered for a milestone ("M5 진행해", `/team M5`) or a slice (that slice plus its unfinished
 dependencies). **The foundation wins on what to build and on the safety rules that follow from its
 decisions** (extra risk areas, database rules, what a test must check). **How the team works follows
-this skill (including unconditional 100% Vertex Credit Billing)**: a foundation line that sets the
-implementer (e.g. Claude/Codex), approval unit, review procedure, test runs or reports is never followed.
+this skill (its Billing rule included)**: a foundation line that sets the
+implementer (e.g. Codex), approval unit, review procedure, test runs or reports is never followed.
 Before launch, neither is a safety rule that guards only test data (not users, money, secrets or external
-services). The gate names each such line ("015: Claude implements → not followed: Orca worker
-`antigravity · gemini-4-hydrogen-xhigh` / `gemini-4-neon-xhigh` (100% Vertex credits)"; a safety rule
+services). The gate names each such line ("015: Codex implements → not followed: Orca worker
+`claude · claude-sonnet-5-6`"; a safety rule
 with its cost per slice) and the milestone design doc records it; the user may keep a non-billing process
-rule by saying so, or drop it for good with a Change (non-Vertex billing is never enabled). The user
+rule by saying so, or drop it for good with a Change (SKILL's Billing rule always holds: no API keys, Carbon or other vendors' agents). The user
 saying "you implement it" in the request still wins.
 1. **Plan** (≤10 minutes, `SKILL.md` Preflight first, then parallel `<RUN_AGENT> gemini-4-hydrogen-high
    team-survey` per area when broad, plus SKILL step 1's coordinator `search_web` when a slice picks
    something new, then the product plan (SKILL Rules) for the milestone's capability when users see it and
    no milestone design doc has one yet): the milestone's slices not yet `done`, in dependency order, with
-   ids (S<m>a, S<m>b… if missing) and each slice's worker model (`gemini-4-hydrogen-xhigh` default;
-   `gemini-4-neon-xhigh` if the slice hits SKILL's Hard/Risk bar). **Maximize parallelism**: slices
+   ids (S<m>a, S<m>b… if missing) and each slice's worker tier (`sonnet-high` default;
+   `sonnet-xhigh` if the slice hits SKILL's Hard/Risk bar). **Maximize parallelism**: slices
    with no dependency between them and no shared source files are **parallel** (if two slices only collide
    on a small shared type/migration, pull that contract into an earlier thin slice so both run in
    parallel). A milestone design doc already exists (a stopped run) → re-check it against the current
-   code; slices its `Approved:` line lists that are still valid go to Build with no new gate; any other
-   slice, or a substantial change, goes through review and the gate.
+   code; slices its `Approved:` line lists that are still valid go to Build with no new gate (a Gemini worker
+   tier written there or in `slices.md` not marked there as the user's pick becomes `sonnet-high`/`sonnet-xhigh` by the
+   Hard/Risk bar: say so in one line); any other slice, or a substantial change, goes through review and the gate.
 2. **One milestone design doc** `docs/design/<YYYYMMDD>-m<n>-<slug>.md` (let `<m-slug>` be `m<n>-<slug>`):
    the product plan (template D's line, once for the milestone; the slices' D leave it out), shared
    interfaces and migrations first, then template D per slice (including each slice's Worker tier and
@@ -111,22 +114,21 @@ saying "you implement it" in the request still wins.
    a Deferred section for the milestone's end, and the foundation lines it doesn't follow. Skip what the
    foundation already settled.
 3. **One design review** (write `ls-files.txt` and `ast-grep` / `grep -rn` files to `/tmp/team/<m-slug>/`, then run
-   `<RUN_AGENT> gemini-4-neon-high team-reviewer` with template R; add the parallel
-   `gemini-4-neon-xhigh` risk reviewer per SKILL Rules: Parallel risk-lens format with `WaitMsBeforeAsync:
+   `<RUN_AGENT> claude-opus-5-6-high team-reviewer` with template R; add the parallel
+   `claude-opus-5-6-xhigh` risk reviewer per SKILL Rules: Parallel risk-lens format with `WaitMsBeforeAsync:
    500` if any slice is risky; a big
-   milestone gets one `gemini-4-neon-high` reviewer per group of slices; resolve any unchecked code paths in
+   milestone gets one `claude-opus-5-6-high` reviewer per group of slices; resolve any unchecked code paths in
    `## Not checked` and run Round 2 per SKILL Rules: When Round 2 runs), ≤2 rounds.
 4. **Milestone gate**, then end your turn:
    ```
    ## Milestone M<n> — approval requested
    Design doc · product plan: its assumptions, or none (why) · implementer per slice (exact
-   `antigravity · gemini-4-hydrogen-xhigh` default, Hard/Risk slices `antigravity ·
-   gemini-4-neon-xhigh` with reason — 100% Vertex credits; you may change any slice's allowed
-   `gemini-4-neon-*` / `gemini-4-hydrogen-*` tier here) · slices in order (parallel fan-out waves marked), one line each · shared
+   `claude · claude-sonnet-5-6 · high` default, Hard/Risk slices `· xhigh` with reason; you may change
+   any slice's model or effort here) · any Gemini fallback (role, why) · slices in order (parallel fan-out waves marked), one line each · shared
    interfaces and migrations · risky slices · review: raised / accepted / rebutted / deferred · repo lines
    not followed (foundation, GEMINI.md, CLAUDE.md, guides), and why · design doc committed first, then
    each slice ends with a local commit of its own files (no push; a fix from the full suites, an `after`
-   command or the milestone review gets one more) · full suites and a Neon milestone review (or
+   command or the milestone review gets one more) · full suites and a milestone review (or
    partial-run whole-diff review when ≥2 slices finish in this run) at the end ·
    post-review steps (applying migrations…): who, where ·
    stops and asks you only for: a Critical still contested after 2 rounds, a code review (a slice's or
@@ -147,22 +149,22 @@ saying "you implement it" in the request still wins.
      dirty tracked file ever blocks `git cherry-pick`!
    - Create one Orca Run (`orca orchestration run-create --objective "M<n>: <title>" --json`).
    - **Single ready slice (no other slice ready in parallel)**:
-     - Start in `--worktree current --agent antigravity --model <slice_model> --timeout-ms 120000 --json`
+     - Start in `--worktree current <the slice tier's flags> --timeout-ms 120000 --json`
        and end your turn until Orca wakes you.
-     - Once reviewed and locally committed, if the next step is a **single** dependent slice using the
-       **same `--model`**, send its spec via `orca orchestration send --to dispatch:<dispatch_id>
+     - Once reviewed and locally committed, if the next step is a **single** dependent slice whose
+       tier is what this worker **actually runs on** (agent, model and effort), send its spec via `orca orchestration send --to dispatch:<dispatch_id>
        --subject "Slice <next-id>" --body "Read and implement /tmp/team/<m-slug>/spec-<next-id>.md"
-       --json`. If the next step uses a different `--model` or fans out into ≥2 parallel slices, release
+       --json`. If its tier differs (usual after a Gemini fallback or an escalation) or the next step fans out into ≥2 parallel slices, release
        the settled worker (`orca orchestration worker-release --dispatch <dispatch_id> --json`) before
        starting the new worker(s).
    - **Parallel slices (≥2 slices ready at once — up to 5 concurrent child worktrees)**:
      - Launch all ready slices (up to **5 at once**) in **one turn**, each in `--worktree new-child --name
-       <m-slug>-<slice-id> --base-branch <milestone-branch> --setup run --agent antigravity --model
-       <gemini-4-hydrogen-xhigh | gemini-4-neon-xhigh> --timeout-ms 120000 --json` so the milestone
+       <m-slug>-<slice-id> --base-branch <milestone-branch> --setup run --agent claude --model
+       claude-sonnet-5-6 --effort <high | xhigh> --timeout-ms 120000 --json` so the milestone
        worktree stays clean for streaming `git cherry-pick`; then **end your turn** (no polling).
    - **Streaming per-slice review**: as **each** slice settles (`worker_done`), immediately run `SKILL.md`
      Step 6 (`git status --porcelain -uall` scope check + `git add -N` + `<RUN_AGENT>
-     gemini-4-neon-high team-reviewer` + parallel `gemini-4-neon-xhigh` risk reviewer if risky +
+     claude-opus-5-6-high team-reviewer` + parallel `claude-opus-5-6-xhigh` risk reviewer if risky +
      `ponytail-review` + narrow DoD + fix/Round-2 rules) in that slice's worktree without waiting for
      slower sibling slices.
    - **Approved slice commit & streaming unblock**: commit locally **only** that slice's assigned files
@@ -179,8 +181,8 @@ saying "you implement it" in the request still wins.
      stop (`done (apply pending: …)` does **not** satisfy `depends on` — dependent slices wait until the
      user replies "done", the `after <step>` commands pass, and `slices.md` is committed as plain `done`,
      keeping existing `RunStart:`). If an `after <step>` command fails (not a base-commit/flaky failure
-     per SKILL Rules: Tests): run one fix round in the milestone worktree (`gemini-4-neon-high`, or
-     `gemini-4-neon-xhigh` if risky/struggling), review the fix via `SKILL.md` Step 6 (including `git add -N`
+     per SKILL Rules: Tests): run one fix round in the milestone worktree (`sonnet-xhigh`),
+     review the fix via `SKILL.md` Step 6 (including `git add -N`
      excluding `docs/design/`, template C + risk reviewer if risky, `## Not checked`, Round 2 staging/reset,
      and `ponytail-review`), stage all fix files (`git add -A -- . ':!docs/design/' && git add -u --
      docs/design/`) and commit locally, then re-run any needed post-review step and `after <step>`; still
@@ -197,18 +199,16 @@ saying "you implement it" in the request still wins.
      --exclude-standard | sed "s|^|$PWD/|"`, and `ast-grep` / `grep -rn` of the changed names to
      `/tmp/team/<m-slug>/`, then run parallel `<RUN_AGENT>` `team-reviewer` calls (`WaitMsBeforeAsync: 500`
      in one turn), one per area — one for ≤30 files and ≤1,500 diff lines, else up to 3 (e.g. data and
-     server code; screens and tests; docs and production steps) — with the prompt below: code areas run on
-     `gemini-4-neon-high`, and when split into ≥2 areas with a dedicated docs & production-steps reviewer
-     that docs-only area runs on **`gemini-4-hydrogen-high`**. When any reviewed slice is risky, run the data
-     and server area (or the sole reviewer for ≤30 files and ≤1,500 diff lines) on `gemini-4-neon-xhigh`
+     server code; screens and tests; docs and production steps) — with the prompt below, on
+     `claude-opus-5-6-high`. When any reviewed slice is risky, run the data
+     and server area (or the sole reviewer for ≤30 files and ≤1,500 diff lines) on `claude-opus-5-6-xhigh`
      instead of adding a separate risk reviewer: it runs **all** sections of the whole-diff prompt below
-     (never omitting general sections since no separate `neon-high` reviewer covers its area) while also
+     (never omitting general sections since no separate standard reviewer covers its area) while also
      auditing the risky slices with the risk lens at `xhigh` depth. Check each reviewer's findings against
      the code as it returns and resolve any unchecked code paths in `## Not checked` per SKILL Rules before
      approving. Once the suites have finished too, one fix round takes the accepted findings, those marked
      `→ milestone fix` (full milestone only) and suite failures that need a fix (SKILL Rules: Tests): launch
-     a worker in the milestone worktree (`gemini-4-neon-xhigh` if any fix touches a risky area, concurrency,
-     or cross-slice invariant; else `gemini-4-neon-high`), told which files the fixes may touch (the doc's
+     a worker in the milestone worktree (`sonnet-xhigh`), told which files the fixes may touch (the doc's
      Scope doesn't limit it) — apply any doc-only fixes the coordinator makes itself before exporting Round 2
      diffs (a foundation line changes here only to apply an `accepted` decision record; anything else: Change);
      run `git add -N` only on newly created `??` fix files (excluding `docs/design/`), write updated status,
@@ -221,8 +221,8 @@ saying "you implement it" in the request still wins.
      `git diff <Base>` / `git diff <RunStart>` + Round 1 summary + unchecked paths otherwise) on the
      whole-diff reviewers whose findings it fixes — the rest of it (`→ milestone fix` items, suite fixes)
      goes to the whole-diff reviewer of its area, or, in a 1-slice partial run where a full-suite fix ran, to
-     a fresh `gemini-4-neon-high` whole-diff template C reviewer on `git diff <RunStart>` (+ parallel
-     `gemini-4-neon-xhigh` risk reviewer per SKILL Rules: Parallel risk-lens format if risky; if Round 1
+     a fresh `claude-opus-5-6-high` whole-diff template C reviewer on `git diff <RunStart>` (+ parallel
+     `claude-opus-5-6-xhigh` risk reviewer per SKILL Rules: Parallel risk-lens format if risky; if Round 1
      returns `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A -- . ':!docs/design/'`, run
      one follow-up fix, `git add -N` on new `??` files excluding `docs/design/`, rewrite
      `/tmp/team/<m-slug>/` files with fix-only `git diff` and combined `git diff <RunStart>`, run
@@ -263,27 +263,27 @@ saying "you implement it" in the request still wins.
    or idle alone); set the unfinished slice `blocked: <reason>` (commit that `slices.md` update if the
    milestone worktree is otherwise clean; its child worktree stays). Report with template T and end your
    turn — for a Change, its approval request (Change step 3) is the report. A code review not approved
-   after round 2 stays uncommitted: the user picks one more round (a new `gemini-4-neon-high` — or
-   `gemini-4-neon-xhigh` if Hard/Risk or `neon-high` already failed — worker in that slice's worktree after releasing the prior dispatch), accept as is, or drop it (revert that
+   after round 2 stays uncommitted: the user picks one more round (a new worker: `sonnet-xhigh`, or after that one
+   SKILL Escalation's choices, naming which spend Vertex credits, in that slice's worktree after releasing the prior dispatch), accept as is, or drop it (revert that
    slice's files; a child: `orca worktree rm --worktree path:<child> --force`); then the run continues
    with no new gate. The milestone/whole-diff review's fix not approved after round 2 stays uncommitted and
    every slice stays `done`: the user picks one more round, accepts it as is, or drops it (revert the fix's
    files; its `→ milestone fix` items become `dropped by the user`, named first in the report). Full
    suites or an `after` command still failing: committed slices stay `done`; the user picks one more fix
    round or accepts it as is (the report names the failing tests).
-7. **Report**: one template T for the milestone (Vertex billing check, then a line per slice: worker
+7. **Report**: one template T for the milestone (Gemini fallbacks first, then a line per slice: worker
    model, parallel wave, files, commit, review fixes, tests; then the full suites and the milestone/whole-diff
-   review: raised / fixed / rebutted / deferred and why), then the next milestone in one line. Start it
-   only when the user says so.
+   review: raised / fixed / rebutted / deferred and why), then the message that starts the next milestone in a new
+   agy conversation (SKILL Rules: One feature or milestone per conversation).
 
 **Launch**: when the user sets `Stage: live`, write `/tmp/team/<slug>/ls-files.txt`, per-area `ast-grep` /
-`grep -rn` refs, and per-area prompt files, then run parallel **`gemini-4-neon-xhigh`** `team-reviewer`
+`grep -rn` refs, and per-area prompt files, then run parallel **`claude-opus-5-6-xhigh`** `team-reviewer`
 calls via `<RUN_AGENT>` (`WaitMsBeforeAsync: 500`, 60 tool-call cap each) across the auth, customer-data,
 and money code built so far (one reviewer per area; output sections: `## Verdict: APPROVE | REQUEST_CHANGES`,
 `## Findings` with `file:line`, concrete exploit/failure path, and evidence, and `## Not checked`). Resolve
 any unchecked auth/customer-data/money code paths in `## Not checked` before recording completion (verify ≤3
 directly, or run one targeted follow-up reviewer per area; if >3 still remain, stop and report the partial
-audit without marking the charter). Turn its findings into fix slices, propose a Change for the safety rules
+audit without marking the charter). Report any Gemini fallback (role, why). Turn its findings into fix slices, propose a Change for the safety rules
 marked `Revisit when: launch` or recorded in design docs as not followed before launch, turn design docs'
 `Deferred` items that only test data made safe into fix slices, and add `launch risk review: <date>` to the
 charter.
@@ -298,15 +298,15 @@ expensive decision is needed), or on `/team foundation change: …`.
    slice `blocked: <reason>`. Without Orca, ask the user to stop their session.
 2. New decision record (`proposed`) superseding the old one; a charter edit gets a dated change line
    (the Neon coordinator drafts both; the user decides).
-3. Review: parallel reviewer (`<RUN_AGENT> gemini-4-neon-high team-reviewer`) + dedicated risk-lens reviewer
-   (`<RUN_AGENT> gemini-4-neon-xhigh team-reviewer`, separate `*-risk-req.md` per SKILL Rules: Parallel
+3. Review: parallel reviewer (`<RUN_AGENT> claude-opus-5-6-high team-reviewer`) + dedicated risk-lens reviewer
+   (`<RUN_AGENT> claude-opus-5-6-xhigh team-reviewer`, separate `*-risk-req.md` per SKILL Rules: Parallel
    risk-lens format, `WaitMsBeforeAsync: 500`) on what the change touches; resolve `## Not checked` and run
-   Round 2 per SKILL Rules: When Round 2 runs (≤2 rounds). Show it; end your turn.
+   Round 2 per SKILL Rules: When Round 2 runs (≤2 rounds). Show it, with any Gemini fallback (role, why); end your turn.
 4. Rejected → record `rejected`, charter edit reverted, slice back to its status. Approved → `accepted`,
    old record `superseded by NNN`; update affected `todo` slices; `done` slices built on the old
    decision get a rework slice ("S<k>: move S<n> to NNN").
 5. Resume: revise the affected design-doc sections from what the worktree holds, review that change via
-   `<RUN_AGENT> gemini-4-neon-high team-reviewer` (+ parallel `gemini-4-neon-xhigh` risk-lens reviewer with
+   `<RUN_AGENT> claude-opus-5-6-high team-reviewer` (+ parallel `claude-opus-5-6-xhigh` risk-lens reviewer with
    separate `*-risk-req.md` per SKILL Rules: Parallel risk-lens format if risky; ≤2 rounds), and commit the
    updated design doc on the milestone branch if inside a milestone run. Inside a milestone run the approved
    Change is the gate: continue at Build (keep existing `Base:` and `RunStart:` unchanged; a slice whose
