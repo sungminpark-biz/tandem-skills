@@ -80,7 +80,7 @@ Below, `sonnet-high` and `sonnet-xhigh` stand for the two workers' flags.
 
 **Escalation** within the round limits: a `sonnet-high` worker whose review or test fix fails or stalls →
 `sonnet-xhigh`; a fallback `gemini-4-hydrogen-xhigh` → `sonnet-xhigh` (Claude still out, or a Vertex-only run: `gemini-4-neon-xhigh`).
-`sonnet-xhigh` is the last automatic step: if it fails too, stop and let the user pick an Opus worker
+`sonnet-xhigh` is the last automatic step: if it fails too (a review: once Rules: Rounds says stop), stop and let the user pick an Opus worker
 (`--agent claude --model claude-opus-5-6 --effort high`, Neon reviews on Vertex), a `gemini-4-neon-xhigh`
 worker (Vertex), or stopping there. If the picked one fails, stop and report. Never move to Vertex on
 quality grounds without that answer.
@@ -207,8 +207,8 @@ on Neon the review isn't cross-model: say so in the report.
     - If Round 1 returned `APPROVE`/`ready` with no open contested items: verify those exact paths directly
       yourself (if small, ≤3 functions/files), or launch **one targeted follow-up `team-reviewer`** (same
       model, Claude first if Round 1 was a one-off Gemini fallback; scoped strictly to those unchecked paths + diff) as **Round 1 completion** (does not consume
-      Round 2; if it raises `REQUEST_CHANGES`/`needs revision`, fix and run Round 2 within `≤2` rounds).
-    - **Termination**: if real code paths still remain in `## Not checked` after Round 2 or after that single
+      Round 2; if it raises `REQUEST_CHANGES`/`needs revision`, fix and run Round 2 per Rules: Rounds).
+    - **Termination**: if real code paths still remain in `## Not checked` after the last round or after that single
       Round 1 completion reviewer, verify ≤3 (functions/files) directly yourself and record them in Report T;
       if >3 remain, do **not** launch another reviewer — stop and report the partial review with remaining
       unchecked paths to the user.
@@ -236,9 +236,24 @@ on Neon the review isn't cross-model: say so in the report.
 - **ponytail is mandatory.** The design reviewer applies its ladder to every component; `ponytail-review`
   runs on every diff. Where ponytail and these rules clash, these rules win: documents are written in full,
   gates are never skipped, the worker asks before cutting anything the design specifies.
-- **Rounds**: design review ≤2 and code review ≤2 — round 1 is the first review; round 2 is either resumed
+- **Rounds**: design review ≤2; code review ≤2, or 3 as below — round 1 is the first review; round 2 is either resumed
   (small fix, zero unchecked code) or fresh-eyes on the full updated diff (substantial fix or unchecked
-  code). Still contested or not approved after round 2 → stop and report both sides.
+  code). A design review still contested or not approved after round 2 → stop and report both sides.
+  - **After round 2** (code reviews; count all its reviewers' required findings together), in this order:
+    1. *Stop* and report both sides: a finding needs a design change, came back after a fix, or is contested.
+    2. *Put off*, milestone slices only: findings that harm nobody if left as they are (nothing in a Risk
+       rule area, none of the harms under Deferring a finding), that no later slice depends on, and whose
+       fixes together stay <100 diff lines and <3 files → `→ milestone fix` under `Deferred`, named in the
+       report. With nothing else left the slice counts as approved: go on without asking.
+    3. *Round 3*, once, without asking, for the rest: the fix is clear and there are fewer findings than
+       after round 1 → the worker fixes it (stage the earlier work first, so `git diff` shows only this fix);
+       the reviewers that raised it and any whose area the fix touches check it as in round 2, plus a risk
+       reviewer if it newly touches a Risk rule area. Then apply 1 and 2 again; anything else left → stop.
+    The end-of-run whole-diff review can't put off.
+  - **Open `→ milestone fix` items block production**, whichever run left them: before a deploy or a
+    post-review step that reaches production, fix them in their own fix round
+    (reviewed and committed like a slice, deleted from `Deferred`, not put off again). A partial
+    run's report lists them. A file the coordinator adds to a fix round counts as in scope.
 - **A design change after review** → revise the doc. A gate edit, a worker question or an accepted
   `ponytail-review` item that changes an interface: one review round on that change. A review finding
   that the design itself is wrong: the fix follows the revised line and the reviewer that raised it
@@ -246,8 +261,8 @@ on Neon the review isn't cross-model: say so in the report.
 - **Deferring a finding** depends on the harm it can cause, never on slice or file boundaries ("this
   slice doesn't touch the database"). One that can lose real data (not test data) or money, do something
   that can't be undone, cut someone off, or show a real person something false is fixed in this run — its
-  own fix round, or in a milestone the milestone review's fix (`foundation.md` Build) — and a business
-  call in it goes to the user. Every deferral goes under `Deferred` in the design doc with its reason;
+  own fix round, or for code outside the slice on a full milestone run the milestone review's fix
+  (`foundation.md` Build) — and a business call in it goes to the user. Every deferral goes under `Deferred` in the design doc with its reason;
   one held for the milestone review's fix is marked `→ milestone fix`. A deferred Critical or required
   change is named in round 2 like a rebuttal; a review whose only open items are deferred counts as
   approved once its round 2 doesn't contest a deferral.
@@ -287,8 +302,8 @@ on Neon the review isn't cross-model: say so in the report.
   - A failure in the full suites or an `after` command: a test that exists on the base commit and fails
     there too, or passes on one re-run without being touched by this work, is reported, not fixed.
     Otherwise one fix round (milestone runs: `foundation.md` Build):
-    - **Feature fix round (single-unit or multi-unit)**: use this fix cycle (and repeat it once if a
-      fresh whole-diff Round 1 returns `REQUEST_CHANGES`): before running the fix worker in `current`,
+    - **Feature fix round (single-unit or multi-unit)**: use this fix cycle (and repeat it for each
+      further round Rules: Rounds allows): before running the fix worker in `current`,
       stage only feature files (`git add -A -- . ':!docs/design/'` so `docs/design/` stays untracked and
       unstaged `git diff` isolates the fix). Reopen the single-unit worker via `orca orchestration send`
       (or release and escalate per the matrix); for multi-unit (child worktrees removed), launch one worker in
@@ -301,16 +316,16 @@ on Neon the review isn't cross-model: say so in the report.
       - Single-unit feature: run one fresh integrated whole-diff review (`claude-opus-5-6-high` with template
         C on `git diff HEAD` noting the fix, + parallel `claude-opus-5-6-xhigh` risk reviewer with separate
         `final-risk-req.md` per Rules: Parallel risk-lens format if risky; 60 tool-call cap); if Round 1
-        returns `REQUEST_CHANGES`, repeat the fix cycle above once + Round 2 per Rules: When Round 2 runs
-        (`code review ≤2`).
+        returns `REQUEST_CHANGES`, repeat the fix cycle above + Round 2 per Rules: When Round 2 runs
+        and Rules: Rounds.
       - Multi-unit feature: if the fix ran after the integrated whole-diff review started, run Round 2 on the
         whole-diff reviewer(s) per Rules: When Round 2 runs (resumed `<conversation_id>` on fix-only diff for
         small fixes with zero unchecked code; Fresh-eyes Round 2 on combined `git diff HEAD` otherwise); if an
         `after <step>` command failed *before* the whole-diff review started, apply the fix and unstage first,
         re-run the failed `after <step>` (and affected tests) to confirm it passes, then start the fresh
         integrated whole-diff review and full suites in parallel (Step 6 below).
-      Then re-run what failed and what covers the changed files. Still failing or not approved after Round
-      2 → `git reset -q HEAD` (if staged), stop, and report both sides.
+      Then re-run what failed and what covers the changed files. Still failing, or stopped by Rules:
+      Rounds → `git reset -q HEAD` (if staged), stop, and report both sides.
 - **Preflight**, once before the survey:
   - Run `~/.gemini/config/skills/team/run-agent.sh --preflight` (verifies the Vertex env/config,
     `ponytail-review`, `team-reviewer`, `team-survey`, the Claude login, and that no variable makes Claude
@@ -597,7 +612,7 @@ effort`, parallel units/slices and dispatch ids, or none: why) · reviewers used
 integrated whole-diff or fresh-eyes Round 2 ran, and how any `## Not checked` code paths were resolved) · files · what review changed · code review rounds
 and fixes · `ponytail-review` applied / rejected · tests and full suites (fresh output from your own run;
 after a fix, which ones re-ran) · production steps left to do (the design doc's: who, where) · open
-issues, and deferred findings with why · last line, unless the run
+issues, and deferred findings with why (put off after round 2 first) · last line, unless the run
 stopped for the user's decision: the message that starts the next feature or milestone (or this one's
 remaining slices) in a new agy conversation.
 

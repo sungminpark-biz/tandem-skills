@@ -107,17 +107,17 @@ section you are in, before your next step.
   (Deferring a finding). Unchecked code/caller/diff paths in `## Not checked` (excl. env limits: tests,
   live APIs/devices) block approval: fold into Fresh-eyes Round 2 if Round 2 runs; on clean approval,
   verify ≤3 directly or run one targeted Round 1 completion reviewer (no Round 2 cost). If paths still
-  remain after Round 2 / completion: verify ≤3 directly (record in T), else stop and report partial.
+  remain after the last round / completion: verify ≤3 directly (record in T), else stop and report partial.
 - **Code is reviewed by a different model than its author**: written by Sonnet or a non-Claude agent
   → `model: "opus"`, otherwise `model: "sonnet"` (always pass it).
 - **ponytail is mandatory.** The design reviewer applies its ladder to every component;
   `ponytail-review` runs on every diff. Where ponytail and these rules clash, these rules win:
   documents are written in full, gates are never skipped, the worker asks before cutting anything the
   design specifies.
-- **Rounds**: design/code ≤2 — round 1 is first review; round 2 uses SendMessage on changes for small fixes
+- **Rounds**: design ≤2, code ≤2 (3: step 6); round 2 uses SendMessage on changes for small fixes
   (<100 diff lines, <3 files, zero unchecked code), else a fresh reviewer on full updated diff (or full
   updated doc(s) + template R for doc reviews; assigned area if split) + Round 1 delta + unchecked paths.
-  Contested/unapproved after round 2 → stop and report both sides.
+  Unapproved after it: design → stop, report both sides; code → step 6.
 - **A design change after review** → revise the doc. A gate edit, a worker question or an accepted
   `ponytail-review` item that changes an interface: one review round on that change. A review finding
   that the design itself is wrong: the fix follows the revised line and the reviewer that raised it
@@ -125,8 +125,8 @@ section you are in, before your next step.
 - **Deferring a finding** depends on the harm it can cause, never on slice or file boundaries ("this
   slice doesn't touch the database"). One that can lose real data (not test data) or money, do
   something that can't be undone, cut someone off, or show a real person something false is fixed in
-  this run — its own fix round, or in a milestone the milestone review's fix (`foundation.md` Build)
-  — and a business call in it goes to the user. Every deferral goes under `Deferred` in the design doc
+  this run — its own fix round, or for code outside the slice on a full milestone run the milestone
+  review's fix — and a business call in it goes to the user. Every deferral goes under `Deferred` in the design doc
   with its reason; one held for the milestone review's fix is marked `→ milestone fix`. A deferred
   Critical or required change is named in round 2 like a rebuttal; a review whose only open items
   are deferred counts as approved once its round 2 doesn't contest a deferral.
@@ -158,12 +158,12 @@ section you are in, before your next step.
     `git add -N` on untracked feature files (excluding `docs/design/`) so `git diff HEAD` includes them,
     then run one fresh whole-diff code review (template C on `git diff HEAD`, noting the fix; different
     model per Rules, + risk reviewer if risky; 60 tool-call cap). If Round 1 returns `REQUEST_CHANGES`,
-    repeat the fix cycle once and — keeping that staged + `add -N` state intact through Round 2 so live
+    repeat the fix cycle (once per further round) and — keeping that staged + `add -N` state intact through Round 2 so live
     `git diff` (Resumed SendMessage) and `git diff HEAD` (Fresh-eyes) work simultaneously — run Round 2 per
-    Rules: Rounds (`code review ≤2`). On approval or stop, always run `git reset -q HEAD` to clear staged
+    Rules: Rounds. On approval or stop, always run `git reset -q HEAD` to clear staged
     and `intent-to-add` entries. Re-run what failed and what covers
     the changed files (after any post-review step the fix needs), leaving the feature uncommitted. Still
-    failing or not approved after Round 2 → `git reset -q HEAD`, stop, and report both sides.
+    failing, or stopped by step 6 "After round 2" → `git reset -q HEAD`, stop, and report both sides.
 - **Preflight**, once before the survey:
   - `ponytail:ponytail-review` is in the skill list; missing → give `/plugin marketplace add
     DietrichGebert/ponytail` + `/plugin install ponytail@ponytail` and stop.
@@ -211,6 +211,21 @@ section you are in, before your next step.
    (Resumed SendMessage) and `git diff HEAD` (Fresh-eyes) work simultaneously — run Round 2 per Rules:
    Rounds; always run `git -C <worktree> reset -q HEAD` on approval or stop, and resolve any unchecked code
    paths in `## Not checked` per Rules before approving.
+   - **After round 2** (code reviews; count all its reviewers' required findings together), in this order:
+     1. *Stop* and report both sides: a finding needs a design change, came back after a fix, or is contested.
+     2. *Put off*, milestone slices only: findings that harm nobody if left as they are (nothing in a Risk
+        rule area, none of the harms under Deferring a finding), that no later slice depends on, and whose
+        fixes together stay <100 diff lines and <3 files → `→ milestone fix` under `Deferred`, named in the
+        report. With nothing else left the slice counts as approved: go on without asking.
+     3. *Round 3*, once, without asking, for the rest: the fix is clear and there are fewer findings than
+        after round 1 → the worker fixes it (stage the earlier work first, so `git diff` shows only this fix);
+        the reviewers that raised it and any whose area the fix touches check it as in round 2, plus a risk
+        reviewer if it newly touches a Risk rule area. Then apply 1 and 2 again; anything else left → stop.
+     The end-of-run whole-diff review can't put off.
+   - **Open `→ milestone fix` items block production**, whichever run left them: before a deploy or a
+     post-review step that reaches production, fix them in their own fix round
+     (reviewed and committed like a slice, deleted from `Deferred`, not put off again). A partial
+     run's report lists them. A file Claude adds to a fix round counts as in scope.
    Once the code review approves a feature, Claude runs its post-review steps (the user's: wait for
    their "done") and `after <step>` commands, then the full suites (Rules: Tests); a milestone's
    slices leave the full suites to the end of the run.
@@ -342,7 +357,7 @@ called done · design doc · worker (agent · model and its dispatch ids, or non
 e.g. you asked me to implement, or no Orca) · files · what review changed · code review rounds and fixes ·
 `ponytail-review` applied / rejected · tests and full suites (fresh output from your own run; after a
 fix, which ones re-ran) · production steps left to do (the design doc's: who, where) · open issues,
-and deferred findings with why.
+and deferred findings with why (put off after round 2 first).
 
 ## Gotchas
 - The reviewer is the `team-reviewer` agent (read-only, loads CLAUDE.md, resumable with SendMessage).

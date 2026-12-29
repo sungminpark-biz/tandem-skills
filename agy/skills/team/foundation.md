@@ -132,7 +132,8 @@ saying "you implement it" in the request still wins.
    partial-run whole-diff review when ≥2 slices finish in this run) at the end ·
    post-review steps (applying migrations…): who, where ·
    stops and asks you only for: a Critical still contested after 2 rounds, a code review (a slice's or
-   the milestone/whole-diff review's) not approved after 2 rounds, a merge conflict between parallel slices,
+   the milestone/whole-diff review's) not approved after 2 rounds (3 when what is left is shrinking and has a
+   clear fix; a slice's small harmless leftovers go to the milestone's fix round and into the report), a merge conflict between parallel slices,
    full suites or an `after` command still failing after one fix, a substantial design change, a
    foundation change, a business call, a post-review step of yours, work beyond this list
    Reply "approve" or "go", "only S<n>" for one slice, or tell me what to change.
@@ -186,7 +187,7 @@ saying "you implement it" in the request still wins.
      excluding `docs/design/`, template C + risk reviewer if risky, `## Not checked`, Round 2 staging/reset,
      and `ponytail-review`), stage all fix files (`git add -A -- . ':!docs/design/' && git add -u --
      docs/design/`) and commit locally, then re-run any needed post-review step and `after <step>`; still
-     failing or not approved → `git reset -q HEAD` and `Stopping` (slice stays `done (apply pending: <step>)`).
+     failing or stopped by SKILL Rules: Rounds → `git reset -q HEAD` and `Stopping` (slice stays `done (apply pending: <step>)`).
      Right after a slice reaches plain `done`, if any queued slice now has every dependency at plain
      `done` (and active workers < 5), launch it immediately before ending your turn!
    - **End of the run, every approved slice at plain `done`**: the coordinator starts the full suites once
@@ -226,8 +227,8 @@ saying "you implement it" in the request still wins.
      returns `REQUEST_CHANGES`, temporarily stage the 1st fix with `git add -A -- . ':!docs/design/'`, run
      one follow-up fix, `git add -N` on new `??` files excluding `docs/design/`, rewrite
      `/tmp/team/<m-slug>/` files with fix-only `git diff` and combined `git diff <RunStart>`, run
-     `ponytail-review`, `git reset -q HEAD`, and run Round 2 per SKILL Rules: When Round 2 runs, `code review
-     ≤2`) — and `ponytail-review` runs on the fix-only `git diff`; then stage all fix and tracked doc-only
+     `ponytail-review`, `git reset -q HEAD`, and run Round 2 per SKILL Rules: When Round 2 runs and
+     Rounds) — and `ponytail-review` runs on the fix-only `git diff`; then stage all fix and tracked doc-only
      files (`git add -A -- . ':!docs/design/' && git add -u -- docs/design/`) and make one local commit,
      which deletes the `→ milestone fix` items it fixed from `Deferred`, and re-run what SKILL Rules: Tests
      names (on rejection or stop, ensure `git reset -q HEAD` so the index stays clean).
@@ -262,11 +263,11 @@ saying "you implement it" in the request still wins.
    touch finish review and commit; wait for running reviewers; release settled workers (never on silence
    or idle alone); set the unfinished slice `blocked: <reason>` (commit that `slices.md` update if the
    milestone worktree is otherwise clean; its child worktree stays). Report with template T and end your
-   turn — for a Change, its approval request (Change step 3) is the report. A code review not approved
-   after round 2 stays uncommitted: the user picks one more round (a new worker: `sonnet-xhigh`, or after that one
+   turn — for a Change, its approval request (Change step 3) is the report. A code review stopped
+   by SKILL Rules: Rounds stays uncommitted: the user picks one more round (a new worker: `sonnet-xhigh`, or after that one
    SKILL Escalation's choices, naming which spend Vertex credits, in that slice's worktree after releasing the prior dispatch), accept as is, or drop it (revert that
    slice's files; a child: `orca worktree rm --worktree path:<child> --force`); then the run continues
-   with no new gate. The milestone/whole-diff review's fix not approved after round 2 stays uncommitted and
+   with no new gate. The milestone/whole-diff review's fix stopped by the same rule stays uncommitted and
    every slice stays `done`: the user picks one more round, accepts it as is, or drops it (revert the fix's
    files; its `→ milestone fix` items become `dropped by the user`, named first in the report). Full
    suites or an `after` command still failing: committed slices stay `done`; the user picks one more fix
