@@ -19,7 +19,7 @@ Antigravity CLI (agy) drafts the product plan — flows, policies, edge cases, o
   → a worker implements: Claude Sonnet, or another Orca agent you name such as agy
      (a supervised Orca worker in its own terminal tab)
   → the reviewer checks the diff against the design, Claude re-runs the tests,
-     ponytail-review hunts over-engineering                                    (≤2 rounds)
+     ponytail-review hunts over-engineering                                  (≤2–3 rounds)
   → the same worker fixes → report
 ```
 
@@ -133,7 +133,8 @@ Claude will:
    boundaries/ordering, failure state/concurrency, and callers or CSS cascade/layout outside the diff;
    a test check: each new test fails with the change reverted, uses real input, and asserts real
    behaviour), re-run the definition of done itself rather than trusting the worker's report, run
-   `ponytail-review`, and dispatch fixes to the same worker until approved (max 2 rounds), then run
+   `ponytail-review`, and dispatch fixes to the same worker until approved (max 2 rounds, a third when what is left is
+   shrinking and has a clear fix), then run
    the full test suites once (with a fresh whole-diff re-check if a full-suite fix round runs)
 6. report: first whether each goal of your request was met (met / partly / not, with evidence), then
    what the review changed, files touched, tests, production steps left to do, deferred findings
@@ -185,8 +186,9 @@ get their own worker in a child worktree in parallel, and every slice gets its c
 local commit. When the last slice is in — or when a partial run finishes ≥2 slices — the full suites run and, at the same time, up to three fresh
 reviewers read the whole diff — what lies between slices, design lines that fail, deferred
 findings, and on a finished milestone the steps production needs and docs it made stale — and accepted findings get one fix round.
-You get one report at the end; the run stops early only for a contested Critical, a code review not
-approved in 2 rounds, tests still failing after a fix, a foundation change, a business call, or work
+Small harmless leftovers of a slice's review don't stop the run: they go to the finished milestone's fix
+round and into the report, and are fixed before anything reaches production. You get one report at the end; the run stops early only for a contested Critical, a code review still
+open after 2 rounds (3 when what is left is shrinking and has a clear fix), tests still failing after a fix, a foundation change, a business call, or work
 beyond the list.
 
 Foundation docs are canonical for what gets built, and for the safety rules that follow from it (say,
@@ -210,6 +212,7 @@ resumes.
 `./install.sh --agy` (or `./install.sh`) installs the `agy/` edition into `~/.gemini/config/` for Antigravity CLI in Orca IDE:
 - **Built to spend fewer Vertex credits:** Gemini 4 Neon coordinates and designs and Gemini 4 Hydrogen surveys, both on Vertex AI; Claude Opus 5.6 reviews (`high`, plus `xhigh` with a risk lens for money, auth and data) and Claude Sonnet 5.6 builds (`high`, `xhigh` for Hard/Risk units, escalations and post-integration fixes), both on your Claude subscription. Needs `claude` on PATH, logged in with a subscription, and the ponytail plugin in Claude Code for the workers.
 - **Gemini fallback:** when Claude is logged out, out of usage, times out or keeps failing to answer, or you ask for Vertex only, Gemini takes over that role (Neon reviews; Hydrogen or Neon builds), and the gate and the report say which role and why. Failed code never moves to a Vertex worker without asking you.
+- **`/debate`:** the critic is Claude Opus 5.6 through the same script, with Neon only as the fallback.
 - **One feature or milestone per conversation:** every call re-reads the whole conversation, so the coordinator was the largest Vertex cost. A run ends with the message that starts the next one in a new conversation.
 - **Billing guardrails:** `run-agent.sh` runs Gemini only with `GOOGLE_GENAI_USE_VERTEXAI=true`, `GOOGLE_CLOUD_PROJECT` set, no `GEMINI_API_KEY` / `GOOGLE_API_KEY`, and a Neon or Hydrogen default model; it runs Claude only on a subscription login, with API-key, gateway and cloud-provider variables removed.
 - **Parallel Orca child worktrees, `## Not checked` gate & fresh-eyes Round 2:** feature designs split disjoint file scopes into parallel implementation units (`U1..Uk`, up to 4 concurrent child worktrees integrated uncommitted into `current` via `git add -N` + `git diff --binary` + `git apply --check`), and milestone runs fan out up to 5 independent slices concurrently after a thin committed contract slice. Multi-unit features and ≥2-slice partial (or full) milestone runs trigger a fresh integrated whole-diff review in parallel with full suites (splitting by area above 30 files or 1,500 diff lines; 45/60 tool-call caps), and a full-suite fix round triggers a fresh whole-diff re-check after the fix before re-running failed/affected tests (single-unit features with passing suites add zero extra rounds); unchecked code paths in `## Not checked` block approval until verified or closed, and substantial Round 1 fixes (≥100 diff lines, ≥3 files, or unchecked code) automatically run Round 2 as a fresh-eyes whole-diff sweep instead of a narrow patch-only re-check.

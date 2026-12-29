@@ -103,7 +103,8 @@ the request ("you implement it") still wins.
    review (or partial-run whole-diff review when ≥2 slices finish in this run) at the end ·
    post-review steps (applying migrations…): who, where ·
    stops and asks you only for: a Critical still contested after 2 rounds, a code review (a slice's or
-   the milestone/whole-diff review's) not approved after 2 rounds, a merge conflict between parallel slices,
+   the milestone/whole-diff review's) not approved after 2 rounds (3 when what is left is shrinking and has a
+   clear fix; a slice's small harmless leftovers go to the milestone's fix round and into the report), a merge conflict between parallel slices,
    full suites or an `after` command still failing after one fix, a substantial design change, a
    foundation change, a business call, a post-review step of yours, work beyond this list
    Reply "approve" or "go", "only S<n>" for one slice, or tell me what to change.
@@ -126,18 +127,20 @@ the request ("you implement it") still wins.
      for this review unless it depends on that slice.
    - Approved → commit locally exactly that slice's files: the union of its dispatches'
      `--files-modified`, checked against `git status --porcelain`. In the milestone worktree the same
-     commit sets its `slices.md` line to `done`. In a child: commit the slice's files there, release its
+     commit sets its `slices.md` line to `done` and holds any `Deferred` addition to a tracked design doc. In a child: commit the slice's files there, release its
      worker, `git cherry-pick` the commit into the milestone worktree, set its `slices.md` line to
-     `done`, `git add` it and `git commit --amend --no-edit`, then `orca worktree rm --worktree
+     `done`, `git add` it (and any `Deferred` addition to a tracked design doc) and `git commit --amend --no-edit`, then `orca worktree rm --worktree
      path:<child>`. A conflict → `git cherry-pick --abort` and stop.
-   - Post-review steps: Claude's → run them, then the commands marked `after <step>`; the user's → mark
+   - Post-review steps: before one that reaches production, fix any open
+     `→ milestone fix` items now (SKILL step 6);
+     Claude's → run them, then the commands marked `after <step>`; the user's → mark
      `done (apply pending: <step>)` and stop; on their "done", run the marked commands and continue (no
      new gate; keep existing `RunStart:`). If an `after <step>` command fails (not a base-commit/flaky
      failure per SKILL Rules: Tests): run one fix round in the milestone worktree, review the fix via
      `SKILL.md` Step 6 (including `git add -N` excluding `docs/design/`, template C + risk reviewer if risky,
      `## Not checked`, Round 2 staging/reset, and `ponytail-review`), stage all fix files (`git add -A -- .
      ':!docs/design/' && git add -u -- docs/design/`) and commit locally, then re-run any needed post-review
-     step and `after <step>`; still failing or not approved → `git reset -q HEAD` and `Stopping` (slice stays
+     step and `after <step>`; still failing or stopped by SKILL step 6 "After round 2" → `git reset -q HEAD` and `Stopping` (slice stays
      `done (apply pending: <step>)`).
    - End of the run, every approved slice committed: in one message Claude starts the full suites once
      (`run_in_background`, `timeout` 7200000) and — when **either** (a) every slice of the milestone is
@@ -166,7 +169,7 @@ the request ("you implement it") still wins.
      ':!docs/design/'`, run one follow-up fix, `git add -N` on new `??` files excluding `docs/design/`, run
      `ponytail-review` on fix-only `git diff`, then — keeping that staged + `add -N` state intact through
      Round 2 so live `git diff` (Resumed) and `git diff <RunStart>` (Fresh-eyes) work simultaneously — run
-     Round 2 per SKILL Rules: Rounds, `code review ≤2`) — and `ponytail-review` runs on the fix-only
+     Round 2 per SKILL Rules: Rounds) — and `ponytail-review` runs on the fix-only
      `git diff`; then stage all fix and tracked doc-only files (`git add -A -- . ':!docs/design/' && git add
      -u -- docs/design/`, keeping untracked `docs/design/` excluded) and make one local commit, which deletes
      the `→ milestone fix` items it fixed from `Deferred`, and the re-runs SKILL Rules: Tests names (on
@@ -185,9 +188,9 @@ the request ("you implement it") still wins.
      write what the milestone changed but no slice touched
      ## Design vs build — missing or built differently: justified or not
      ## Deferred — in your area, each deferred item that should have been fixed: it can lose real
-     data (not test data) or money, do something that can't be undone, cut someone off, or show a
-     real person something false ("this slice doesn't touch X" is no reason); skip items marked
-     `→ milestone fix`
+     data (not test data) or money, do something that can't be undone, cut someone off, expose private
+     data or secrets, or show a real person something false ("this slice doesn't touch X" is no reason); <full milestone
+     only:> skip items marked `→ milestone fix`
      <full milestone only; one reviewer — the docs area, or the only reviewer:>
      ## Production steps — what the built code needs to work in production (settings, secrets,
      schedulers, external setup), steps carried over in earlier design docs (docs/design/) included:
@@ -199,11 +202,11 @@ the request ("you implement it") still wins.
 6. **Stopping** (only the gate's stop items): start no new worker; let running slices the stop doesn't
    touch finish review and commit; wait for running reviewers; release settled workers (never on idle);
    set the unfinished slice `blocked: <reason>` (its child worktree stays). Report with template T and
-   end your turn — for a Change, its approval request (Change step 3) is the report. A code review not
-   approved after round 2 stays uncommitted: the user picks one more round (a new worker in that
+   end your turn — for a Change, its approval request (Change step 3) is the report. A code review stopped
+   by SKILL step 6 "After round 2" stays uncommitted: the user picks one more round (a new worker in that
    slice's worktree), accept as is, or drop it (revert that slice's files; a child:
    `orca worktree rm --force`); then the run continues with no new gate. The milestone/whole-diff review's
-   fix not approved after round 2 stays uncommitted and every slice stays `done`: the user picks one more
+   fix stopped by the same rule stays uncommitted and every slice stays `done`: the user picks one more
    round, accepts it as is, or drops it (revert the fix's files; its `→ milestone fix` items become
    `dropped by the user`, named first in the report). Full suites or an `after`
    command still failing: committed slices stay `done`; the user picks one more fix round or accepts

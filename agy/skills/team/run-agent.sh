@@ -2,7 +2,7 @@
 "true" '''\'
 exec python3 "$0" "$@"
 '''
-"""Headless runner for /team read-only agents: reviews on the Claude subscription, Gemini on Vertex.
+"""Headless runner for /team and /debate read-only agents: reviews on the Claude subscription, Gemini on Vertex.
 
 Usage:
   run-agent.sh --preflight

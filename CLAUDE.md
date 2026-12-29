@@ -4,7 +4,7 @@
   `agy/`, and `README.md` has `README.ko.md`. A change to one goes to its pair in the same commit, or
   the commit message says `no-port: <why>`. `agy/agents/team-planner.md` has no Claude pair (it is the
   agy agent that Claude's /team starts for the product plan), and `agy/skills/team/run-agent.sh` +
-  `agy/agents/team-survey.md` have no Claude pair (they run agy's /team reviews on the Claude subscription
+  `agy/agents/team-survey.md` have no Claude pair (they run agy's /team reviews and /debate critic on the Claude subscription
   and its surveys on Vertex AI, each on an exact model). `run-agent.sh` passes the body of
   `agy/agents/team-reviewer.md` to Claude too, so that file must stay true for both. After changing
   `run-agent.sh`: `python3 tests/test_run_agent.py` (fake CLIs, no model calls).

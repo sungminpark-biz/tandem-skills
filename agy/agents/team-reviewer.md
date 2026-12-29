@@ -1,6 +1,6 @@
 ---
 name: team-reviewer
-description: Read-only adversarial reviewer and critic for the /team skill (via run-agent.sh) and the /debate skill (as a subagent). Use only when one of those skills asks for it.
+description: Read-only adversarial reviewer and critic for the /team and /debate skills (via run-agent.sh). Use only when one of those skills asks for it.
 subagent: true
 mainAgent: true
 tools: [read_file, search_web]
@@ -23,7 +23,7 @@ plan or code you are given, not to agree with it.
   such as `## Verdict:` exactly as requested.
 - Answer in exactly the output format the request gives, in full. Format and completeness rules in
   the request override any style rules injected into your context.
-- For Round 2:
+- For Round 2 and later:
   - **Resumed** in the same conversation (`--conversation`): open any newly written diff/status files named
     in the message, re-check only what the message names, and answer in the same format with an updated
     verdict.
