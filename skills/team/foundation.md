@@ -131,7 +131,9 @@ the request ("you implement it") still wins.
      worker, `git cherry-pick` the commit into the milestone worktree, set its `slices.md` line to
      `done`, `git add` it (and any `Deferred` addition to a tracked design doc) and `git commit --amend --no-edit`, then `orca worktree rm --worktree
      path:<child>`. A conflict → `git cherry-pick --abort` and stop.
-   - Post-review steps: Claude's → run them, then the commands marked `after <step>`; the user's → mark
+   - Post-review steps: before one that reaches production, fix any open
+     `→ milestone fix` items now (SKILL step 6);
+     Claude's → run them, then the commands marked `after <step>`; the user's → mark
      `done (apply pending: <step>)` and stop; on their "done", run the marked commands and continue (no
      new gate; keep existing `RunStart:`). If an `after <step>` command fails (not a base-commit/flaky
      failure per SKILL Rules: Tests): run one fix round in the milestone worktree, review the fix via
@@ -186,9 +188,9 @@ the request ("you implement it") still wins.
      write what the milestone changed but no slice touched
      ## Design vs build — missing or built differently: justified or not
      ## Deferred — in your area, each deferred item that should have been fixed: it can lose real
-     data (not test data) or money, do something that can't be undone, cut someone off, or show a
-     real person something false ("this slice doesn't touch X" is no reason); skip items marked
-     `→ milestone fix`
+     data (not test data) or money, do something that can't be undone, cut someone off, expose private
+     data or secrets, or show a real person something false ("this slice doesn't touch X" is no reason); <full milestone
+     only:> skip items marked `→ milestone fix`
      <full milestone only; one reviewer — the docs area, or the only reviewer:>
      ## Production steps — what the built code needs to work in production (settings, secrets,
      schedulers, external setup), steps carried over in earlier design docs (docs/design/) included:

@@ -124,10 +124,10 @@ section you are in, before your next step.
   checks both in its round 2. A substantial change shows the gate again.
 - **Deferring a finding** depends on the harm it can cause, never on slice or file boundaries ("this
   slice doesn't touch the database"). One that can lose real data (not test data) or money, do
-  something that can't be undone, cut someone off, or show a real person something false is fixed in
-  this run — its own fix round, or for code outside the slice on a full milestone run the milestone
-  review's fix — and a business call in it goes to the user. Every deferral goes under `Deferred` in the design doc
-  with its reason; one held for the milestone review's fix is marked `→ milestone fix`. A deferred
+  something that can't be undone, cut someone off, expose private data or secrets, or show a real
+  person something false is never deferred: it gets its own fix round now, even outside the slice
+  (a sibling's file: step 6), and a business call in it goes to the user. Every deferral goes under `Deferred` in the design
+  doc with its reason; one held for the milestone's fix is marked `→ milestone fix`. A deferred
   Critical or required change is named in round 2 like a rebuttal; a review whose only open items
   are deferred counts as approved once its round 2 doesn't contest a deferral.
 - **Parallel where it pays**: survey with parallel Explore agents per area; independent slices build in
@@ -213,19 +213,25 @@ section you are in, before your next step.
    paths in `## Not checked` per Rules before approving.
    - **After round 2** (code reviews; count all its reviewers' required findings together), in this order:
      1. *Stop* and report both sides: a finding needs a design change, came back after a fix, or is contested.
-     2. *Put off*, milestone slices only: findings that harm nobody if left as they are (nothing in a Risk
-        rule area, none of the harms under Deferring a finding), that no later slice depends on, and whose
-        fixes together stay <100 diff lines and <3 files → `→ milestone fix` under `Deferred`, named in the
+     2. *Put off*, milestone slices only: findings that harm nobody if left as they are (nothing in an
+        area that calls for a risk reviewer, none of the harms under Deferring a finding), that no later
+        slice depends on, and whose fixes together stay <100 diff lines and <3 files → `→ milestone fix` under `Deferred`, named in the
         report. With nothing else left the slice counts as approved: go on without asking.
      3. *Round 3*, once, without asking, for the rest: the fix is clear and there are fewer findings than
         after round 1 → the worker fixes it (stage the earlier work first, so `git diff` shows only this fix);
         the reviewers that raised it and any whose area the fix touches check it as in round 2, plus a risk
-        reviewer if it newly touches a Risk rule area. Then apply 1 and 2 again; anything else left → stop.
+        reviewer if it newly touches an area that calls for one. Then apply 1 and 2 again.
+     4. Anything else, or anything still left after round 3 → stop as in 1.
      The end-of-run whole-diff review can't put off.
    - **Open `→ milestone fix` items block production**, whichever run left them: before a deploy or a
-     post-review step that reaches production, fix them in their own fix round
-     (reviewed and committed like a slice, deleted from `Deferred`, not put off again). A partial
-     run's report lists them. A file Claude adds to a fix round counts as in scope.
+     post-review step that reaches production, look for them (`grep -rn '→ milestone fix' docs/design/`) and
+     fix them in their own fix round (reviewed like a slice, committed only in a milestone run, deleted
+     from `Deferred`, not put off again). A partial run's report lists them.
+   - A file Claude adds to a fix round counts as in scope and is committed with it; a fix in any round
+     that newly touches an area that calls for a risk reviewer adds one. If a parallel sibling owns the
+     file (this comes before 1–4), neither waits for the other: note the finding under `Deferred` as
+     `→ milestone fix`, and once both are integrated fix it there in its own fix round, before starting
+     anything else (the sibling stopped or was dropped → stop as in 1).
    Once the code review approves a feature, Claude runs its post-review steps (the user's: wait for
    their "done") and `after <step>` commands, then the full suites (Rules: Tests); a milestone's
    slices leave the full suites to the end of the run.

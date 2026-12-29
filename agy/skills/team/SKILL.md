@@ -248,22 +248,28 @@ on Neon the review isn't cross-model: say so in the report.
     3. *Round 3*, once, without asking, for the rest: the fix is clear and there are fewer findings than
        after round 1 → the worker fixes it (stage the earlier work first, so `git diff` shows only this fix);
        the reviewers that raised it and any whose area the fix touches check it as in round 2, plus a risk
-       reviewer if it newly touches a Risk rule area. Then apply 1 and 2 again; anything else left → stop.
+       reviewer if it newly touches a Risk rule area. Then apply 1 and 2 again.
+    4. Anything else, or anything still left after round 3 → stop as in 1.
     The end-of-run whole-diff review can't put off.
   - **Open `→ milestone fix` items block production**, whichever run left them: before a deploy or a
-    post-review step that reaches production, fix them in their own fix round
-    (reviewed and committed like a slice, deleted from `Deferred`, not put off again). A partial
-    run's report lists them. A file the coordinator adds to a fix round counts as in scope.
+    post-review step that reaches production, look for them (`grep -rn '→ milestone fix' docs/design/`) and
+    fix them in their own fix round (reviewed like a slice, committed only in a milestone run, deleted
+    from `Deferred`, not put off again). A partial run's report lists them.
+  - A file the coordinator adds to a fix round counts as in scope and is committed with it; a fix in any round
+    that newly touches a Risk rule area adds a risk reviewer. If a parallel sibling owns the
+    file (this comes before 1–4), neither waits for the other: note the finding under `Deferred` as
+    `→ milestone fix`, and once both are integrated fix it there in its own fix round, before starting
+    anything else (the sibling stopped or was dropped → stop as in 1).
 - **A design change after review** → revise the doc. A gate edit, a worker question or an accepted
   `ponytail-review` item that changes an interface: one review round on that change. A review finding
   that the design itself is wrong: the fix follows the revised line and the reviewer that raised it
   checks both in its round 2. A substantial change shows the gate again.
 - **Deferring a finding** depends on the harm it can cause, never on slice or file boundaries ("this
   slice doesn't touch the database"). One that can lose real data (not test data) or money, do something
-  that can't be undone, cut someone off, or show a real person something false is fixed in this run — its
-  own fix round, or for code outside the slice on a full milestone run the milestone review's fix
-  (`foundation.md` Build) — and a business call in it goes to the user. Every deferral goes under `Deferred` in the design doc with its reason;
-  one held for the milestone review's fix is marked `→ milestone fix`. A deferred Critical or required
+  that can't be undone, cut someone off, expose private data or secrets, or show a real person something
+  false is never deferred: it gets its own fix round now, even outside the slice (a sibling's file: Rules:
+  Rounds), and a business call in it goes to the user. Every deferral goes under `Deferred` in the design
+  doc with its reason; one held for the milestone review's fix is marked `→ milestone fix`. A deferred Critical or required
   change is named in round 2 like a rebuttal; a review whose only open items are deferred counts as
   approved once its round 2 doesn't contest a deferral.
 - **Parallel-first for speed (Surveys, Workers, Reviews):**

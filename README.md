@@ -186,8 +186,8 @@ get their own worker in a child worktree in parallel, and every slice gets its c
 local commit. When the last slice is in — or when a partial run finishes ≥2 slices — the full suites run and, at the same time, up to three fresh
 reviewers read the whole diff — what lies between slices, design lines that fail, deferred
 findings, and on a finished milestone the steps production needs and docs it made stale — and accepted findings get one fix round.
-Small harmless leftovers of a slice's review don't stop the run: they go to that last fix round and into
-the report, and nothing is deployed while one is open. You get one report at the end; the run stops early only for a contested Critical, a code review still
+Small harmless leftovers of a slice's review don't stop the run: they go to the finished milestone's fix
+round and into the report, and are fixed before anything reaches production. You get one report at the end; the run stops early only for a contested Critical, a code review still
 open after 2 rounds (3 when what is left is shrinking and has a clear fix), tests still failing after a fix, a foundation change, a business call, or work
 beyond the list.
 

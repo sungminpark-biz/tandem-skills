@@ -177,7 +177,8 @@ saying "you implement it" in the request still wins.
        milestone worktree (conflict → `git cherry-pick --abort` and stop), update `slices.md` (`done`) and
        any `Deferred` note in the milestone design doc, `git add` them and `git commit --amend --no-edit`,
        then `orca worktree rm --worktree path:<child>`.
-   - **Post-review steps & dependency gate**: the coordinator's → run them, then the commands marked
+   - **Post-review steps & dependency gate**: before one that reaches production, fix any open
+     `→ milestone fix` items now (SKILL Rules: Rounds); the coordinator's → run them, then the commands marked
      `after <step>`; the user's → set `slices.md` to `done (apply pending: <step>)` in that commit and
      stop (`done (apply pending: …)` does **not** satisfy `depends on` — dependent slices wait until the
      user replies "done", the `after <step>` commands pass, and `slices.md` is committed as plain `done`,
@@ -188,7 +189,7 @@ saying "you implement it" in the request still wins.
      and `ponytail-review`), stage all fix files (`git add -A -- . ':!docs/design/' && git add -u --
      docs/design/`) and commit locally, then re-run any needed post-review step and `after <step>`; still
      failing or stopped by SKILL Rules: Rounds → `git reset -q HEAD` and `Stopping` (slice stays `done (apply pending: <step>)`).
-     Right after a slice reaches plain `done`, if any queued slice now has every dependency at plain
+     Right after a slice reaches plain `done` and any sibling-file fix due now is in (SKILL Rules: Rounds), if any queued slice now has every dependency at plain
      `done` (and active workers < 5), launch it immediately before ending your turn!
    - **End of the run, every approved slice at plain `done`**: the coordinator starts the full suites once
      (`run_command` in the background when long-running) and — in the same parallel turn — runs the
@@ -246,9 +247,9 @@ saying "you implement it" in the request still wins.
      write what the milestone changed but no slice touched
      ## Design vs build — missing or built differently: justified or not
      ## Deferred — in your area, each deferred item that should have been fixed: it can lose real
-     data (not test data) or money, do something that can't be undone, cut someone off, or show a
-     real person something false ("this slice doesn't touch X" is no reason); skip items marked
-     `→ milestone fix`
+     data (not test data) or money, do something that can't be undone, cut someone off, expose private
+     data or secrets, or show a real person something false ("this slice doesn't touch X" is no reason); <full milestone
+     only:> skip items marked `→ milestone fix`
      <full milestone only; one reviewer — the docs area, or the only reviewer:>
      ## Production steps — what the built code needs to work in production (settings, secrets,
      schedulers, external setup), steps carried over in earlier design docs (docs/design/) included:

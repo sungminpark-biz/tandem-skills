@@ -100,7 +100,8 @@ Accepted: <item> → draft changed like this: <change>
 Rebutted: <item> — evidence: <file:line / result>
 Answers: <answers to your questions>
 Please also check: <specific spots to look at>
-Answer in the same format and update your verdict.
+<round 1's Requirements block>
+Update your verdict.
 ```
 
 ### 4. Stop conditions (whichever comes first)
